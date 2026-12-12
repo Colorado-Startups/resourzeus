@@ -10,13 +10,14 @@ describe("packages/mcp-bundle", () => {
       directoryName: "Resourzeus Demo Directory",
     });
 
-    assert.equal(entries.length, APPROVED_AI_CLIENTS.length + 1);
+    assert.equal(entries.length, APPROVED_AI_CLIENTS.length + 2);
     assert.equal(zipBytes[0], 0x50); // 'P'
     assert.equal(zipBytes[1], 0x4b); // 'K'
     assert.equal(zipBytes[2], 0x03);
     assert.equal(zipBytes[3], 0x04);
     assert.ok(entries.some((e) => e.path === ".agents/skills/resourzeus/SKILL.md"));
-    assert.ok(entries.some((e) => e.path === "clients/copilot-m365/manifest.json"));
+    assert.ok(entries.some((e) => e.path === "clients/copilot-m365/declarative-agent.json"));
+    assert.ok(entries.some((e) => e.path === "clients/copilot-m365/mcp-plugin.json"));
     assert.ok(entries.some((e) => e.path === "clients/antigravity/mcp_config.json"));
   });
 

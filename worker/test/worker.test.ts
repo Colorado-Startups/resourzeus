@@ -34,6 +34,27 @@ describe("worker/src/mcp & index", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "resourzeus-worker-"));
     try {
       await cliMain(["init", "--pack", "startups", "--dir", tmp, "--name", "Worker Demo"]);
+      fs.mkdirSync(path.join(tmp, "data", "resources", "idea"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmp, "data", "resources", "idea", "zebra-idea.yaml"),
+        [
+          "id: zebra-idea",
+          'name: "Zebra Idea Clinic"',
+          'url: "https://example.org/idea"',
+          "stage: idea",
+          "substage: validate",
+          "city: Boulder",
+          "type: service-provider",
+          'description: "Early stage validation clinic for founders."',
+          "tags:",
+          '  - "starter"',
+          "source: first-party",
+          "status: active",
+          'last_checked: "2026-12-12"',
+          "",
+        ].join("\n"),
+        "utf8",
+      );
       const buildRes = buildDirectory({ root: tmp, write: true });
       assert.equal(buildRes.exitCode, 0);
       const { env, getFetchCount } = createTestEnv(path.join(tmp, "dist", "public"));
@@ -54,6 +75,37 @@ describe("worker/src/mcp & index", () => {
         const payload = (await initRes.json()) as { result: { protocolVersion: string } };
         assert.equal(payload.result.protocolVersion, version);
       }
+
+      // Check server/discover + CORS Mcp-Method/Mcp-Name allow-headers
+      const discRes = await worker.fetch(
+        new Request("https://demo.example/mcp", {
+          method: "POST",
+          headers: { "content-type": "application/json", "mcp-protocol-version": "2026-07-28" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 10, method: "server/discover" }),
+        }),
+        env,
+      );
+      assert.equal(discRes.status, 200);
+      assert.match(discRes.headers.get("access-control-allow-headers") ?? "", /Mcp-Method/);
+      assert.match(discRes.headers.get("access-control-allow-headers") ?? "", /Mcp-Name/);
+      const discBody = (await discRes.json()) as {
+        result: { supportedVersions: string[]; _meta: Record<string, { name: string }> };
+      };
+      assert.ok(discBody.result.supportedVersions.includes("2026-07-28"));
+      assert.equal(discBody.result._meta["io.modelcontextprotocol/serverInfo"]?.name, "resourzeus");
+
+      // Check guided_path roadmap stage ordering (idea before support regardless of name order)
+      const rootDemoRes = await worker.fetch(
+        new Request("https://demo.example/mcp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "guided_path", arguments: {} } }),
+        }),
+        env,
+      );
+      const demoPath = (await rootDemoRes.json()) as { result: { structuredContent: { resources: Array<{ stage: string }> } } };
+      const stages = demoPath.result.structuredContent.resources.map((r) => r.stage);
+      assert.deepEqual(stages, ["idea", "support"]);
 
       // Check 6 read-only tools + annotations
       const listRes = await worker.fetch(

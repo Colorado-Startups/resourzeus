@@ -228,7 +228,7 @@ function mcpCorsHeaders(protocolVersion: string): Record<string, string> {
     "x-content-type-options": "nosniff",
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "POST, GET, DELETE, OPTIONS",
-    "access-control-allow-headers": "Content-Type, Accept, MCP-Protocol-Version",
+    "access-control-allow-headers": "Content-Type, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name",
   };
 }
 
@@ -378,6 +378,30 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
     );
   }
 
+  if (method === "server/discover") {
+    const bundle = await loader.getResources();
+    return mcpJson(
+      {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          supportedVersions: SUPPORTED_MCP_VERSIONS,
+          capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
+          _meta: {
+            "io.modelcontextprotocol/serverInfo": {
+              name: "resourzeus",
+              version: "1.0.0",
+              description: bundle.attribution ?? "Resourzeus is an AI directory agent built with Colorado Startups.",
+            },
+          },
+        },
+      },
+      200,
+      protocolVersion,
+      "server/discover",
+    );
+  }
+
   if (method === "ping") {
     return mcpJson({ jsonrpc: "2.0", id, result: {} }, 200, protocolVersion, "ping");
   }
@@ -487,6 +511,11 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
     const category = String(args.category ?? "").trim().toLowerCase();
     const region = String(args.region ?? "").trim().toLowerCase();
     const limit = clampLimit(args.limit, 15);
+    const stageOrder = ["idea", "validate", "launch", "grow", "growth", "fundraise", "support"];
+    const rankStage = (s: string) => {
+      const idx = stageOrder.indexOf(s.toLowerCase());
+      return idx === -1 ? stageOrder.length : idx;
+    };
     const matches = active
       .filter((r) => {
         if (stage && r.stage.toLowerCase() !== stage) return false;
@@ -494,6 +523,7 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
         if (region && r.region.toLowerCase() !== region) return false;
         return true;
       })
+      .sort((a, b) => rankStage(a.stage) - rankStage(b.stage) || a.name.localeCompare(b.name))
       .slice(0, limit)
       .map(summarizeRecord);
     return toolReply(id, { stage: stage || "all", total: matches.length, resources: matches }, false, protocolVersion, rawName);

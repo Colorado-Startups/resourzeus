@@ -222,13 +222,35 @@ export function renderClientEntries(options: BundleGenerationOptions): ZipEntryI
         break;
       case "copilot-m365":
         entries.push({
-          path: "clients/copilot-m365/manifest.json",
+          path: "clients/copilot-m365/declarative-agent.json",
           content: JSON.stringify(
             {
-              schema: "microsoft.copilot.declarative.mcp/v1",
+              $schema: "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.3/schema.json",
+              version: "v1.3",
               name: options.directoryName,
-              mcp_endpoint: cleanUrl,
-              read_only: true,
+              description: `Read-only MCP connector for ${options.directoryName} (${cleanUrl}).`,
+              actions: [{ id: serverKey, file: "mcp-plugin.json" }],
+            },
+            null,
+            2,
+          ) + "\n",
+        });
+        entries.push({
+          path: "clients/copilot-m365/mcp-plugin.json",
+          content: JSON.stringify(
+            {
+              $schema: "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.2/schema.json",
+              schema_version: "v2.2",
+              name_for_human: options.directoryName,
+              description_for_human: `Search verified resources from ${options.directoryName}.`,
+              namespace: serverKey.replace(/[^a-z0-9_]/g, "_"),
+              runtimes: [
+                {
+                  type: "RemoteMCPServer",
+                  spec: { url: cleanUrl },
+                  run_for_functions: ["search_resources", "guided_path", "by_category", "by_region", "resource_details", "directory_coverage"],
+                },
+              ],
             },
             null,
             2,

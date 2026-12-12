@@ -88,6 +88,42 @@ describe("packages/mcp-builder", () => {
       assert.equal((okProp?.result as { isError: boolean }).isError, false);
       assert.ok(fs.existsSync(path.join(tmp, "data", "resources", "support", "front-range-founders.yaml")));
 
+      // server/discover returns supportedVersions + _meta serverInfo
+      const discRes = await handleBuilderRpc({ jsonrpc: "2.0", id: 31, method: "server/discover" }, tmp);
+      const discPayload = discRes?.result as {
+        supportedVersions: string[];
+        _meta: Record<string, { name: string }>;
+      };
+      assert.ok(discPayload.supportedVersions.includes("2026-07-28"));
+      assert.equal(discPayload._meta["io.modelcontextprotocol/serverInfo"]?.name, "resourzeus-builder");
+
+      // Duplicate ID across stages is rejected without overwriting original YAML
+      const dupProp = await handleBuilderRpc(
+        {
+          jsonrpc: "2.0",
+          id: 32,
+          method: "tools/call",
+          params: {
+            name: "propose_resource",
+            arguments: {
+              id: "front-range-founders",
+              name: "Duplicate Override",
+              url: "https://frontrange.example.org/",
+              stage: "idea",
+              substage: "validate",
+              city: "Denver",
+              type: "community",
+              description: "Should fail because ID already exists in support stage.",
+              tags: ["community"],
+              source: "https://frontrange.example.org/",
+            },
+          },
+        },
+        tmp,
+      );
+      assert.equal((dupProp?.result as { isError: boolean }).isError, true);
+      assert.equal(fs.existsSync(path.join(tmp, "data", "resources", "idea", "front-range-founders.yaml")), false);
+
       // stage_pr fails when approved !== true
       const unapproved = await handleBuilderRpc(
         {

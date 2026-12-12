@@ -218,6 +218,24 @@ export async function handleBuilderRpc(
     };
   }
 
+  if (method === "server/discover") {
+    return {
+      jsonrpc: "2.0",
+      id,
+      result: {
+        supportedVersions: BUILDER_PROTOCOL_VERSIONS,
+        capabilities: { tools: { listChanged: false } },
+        _meta: {
+          "io.modelcontextprotocol/serverInfo": {
+            name: "resourzeus-builder",
+            version: "1.0.0",
+            description: "Resourzeus local curation MCP server (Atlas gaps, harvest, freshness, client bundles).",
+          },
+        },
+      },
+    };
+  }
+
   if (method === "ping") {
     return { jsonrpc: "2.0", id, result: {} };
   }
@@ -275,6 +293,18 @@ export async function handleBuilderRpc(
       };
       const yamlPath = path.join("data", "resources", String(record.stage), `${String(record.id)}.yaml`);
       const targetFile = safeResolveWithin(root, yamlPath);
+      const resourcesDir = path.join(root, "data", "resources");
+      if (fs.existsSync(resourcesDir)) {
+        for (const entry of fs.readdirSync(resourcesDir, { withFileTypes: true })) {
+          if (entry.isDirectory() && fs.existsSync(path.join(resourcesDir, entry.name, `${String(record.id)}.yaml`))) {
+            return toolResult(
+              id,
+              { error: `Resource ID already exists under data/resources/${entry.name}/${String(record.id)}.yaml` },
+              true,
+            );
+          }
+        }
+      }
       const { errors, warnings } = validateRecord(record, yamlPath, taxonomy);
       const descUrls = embeddedUrls(String(record.description));
       const injections = detectPromptInjection(`${record.name} ${record.description}`);
@@ -294,7 +324,7 @@ export async function handleBuilderRpc(
       fs.writeFileSync(
         targetFile,
         serializeResourceYaml(record as unknown as Parameters<typeof serializeResourceYaml>[0]),
-        "utf8",
+        { encoding: "utf8", flag: "wx" },
       );
       return toolResult(id, { ok: true, file: yamlPath, status: record.status, warnings });
     }
@@ -352,8 +382,10 @@ export async function handleBuilderRpc(
       execFileSync("git", ["checkout", "-b", branch], { cwd: root, stdio: "pipe" });
       if (stagePaths.length > 0) {
         execFileSync("git", ["add", ...stagePaths], { cwd: root, stdio: "pipe" });
+        execFileSync("git", ["commit", "-s", "-m", title, "--only", "--", ...stagePaths], { cwd: root, stdio: "pipe" });
+      } else {
+        return toolResult(id, { error: "No directory files present to stage" }, true);
       }
-      execFileSync("git", ["commit", "-s", "-m", title], { cwd: root, stdio: "pipe" });
       return toolResult(id, { ok: true, branch, title, pushed: false });
     }
 

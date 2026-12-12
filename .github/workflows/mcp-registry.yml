@@ -94,7 +94,7 @@ jobs:
           JS
 
       - name: Publish to MCP Registry via GitHub OIDC
-        if: github.ref == 'refs/heads/main' && steps.probe.outputs.live == 'true'
+        if: (github.ref == 'refs/heads/main' || github.event_name == 'release') && steps.probe.outputs.live == 'true'
         run: |
           set -euo pipefail
           ./mcp-publisher login github-oidc
