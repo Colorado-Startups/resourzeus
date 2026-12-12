@@ -8,14 +8,16 @@ flowchart LR
   MCP --> AI["8 Approved AI Desktops<br/>(Claude · Gemini · Antigravity · Copilot · OpenCode · Devin · Zed · Goose)"]
 ```
 
-| Metric | Target | Status |
+| Metric | Target / Live Value | Status |
 | --- | --- | --- |
 | Runtime Dependencies | `0` npm packages (`Node >= 24`) | Enforced |
 | Safety Gates | `16 / 16` deterministic self-tests | Enforced |
-| Buyer Monthly Edge Cost | `$0` (Static Assets + Free `/mcp` + GitHub Actions) | Designed |
-| Desktop Platforms | Free Linux `.AppImage` / `.deb` (`Tauri 2` OSS) | In build |
+| Buyer Monthly Edge Cost | `$0` (Static Assets + Free `/mcp` + GitHub Actions) | Live (`resourzeus-demo.coloradostartups.workers.dev`) |
+| Free Linux Desktop | [`v1.0.0`](https://github.com/Colorado-Startups/resourzeus/releases/tag/v1.0.0) (`.AppImage`, `.deb`, `SHA256SUMS`) | Published |
+| Claude MCP Directory | `https://resourzeus-demo.coloradostartups.workers.dev/mcp` | Submitted (`In review`, `0` annotation warnings) |
 
 - [Architecture](Architecture.md)
 - [Atlas Mastery Gamification](Atlas-Mastery.md)
 - [Dual MCP Verification](MCP-Verification.md)
 - [Project Board #41](https://github.com/orgs/Colorado-Startups/projects/41)
+- [Issues](https://github.com/Colorado-Startups/resourzeus/issues)
