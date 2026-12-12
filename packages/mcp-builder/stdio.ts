@@ -17,7 +17,12 @@ rl.on("line", async (line) => {
   if (!trimmed) return;
   let parsed: Record<string, unknown>;
   try {
-    parsed = JSON.parse(trimmed) as Record<string, unknown>;
+    const raw = JSON.parse(trimmed) as unknown;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } })}\n`);
+      return;
+    }
+    parsed = raw as Record<string, unknown>;
   } catch {
     process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })}\n`);
     return;

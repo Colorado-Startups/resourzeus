@@ -170,6 +170,17 @@ describe("packages/mcp-builder", () => {
       assert.equal(okAuth.status, 200);
       const body = (await okAuth.json()) as { result: { tools: unknown[] } };
       assert.equal(body.result.tools.length, 6);
+
+      for (const badJson of ["null", "[]"]) {
+        const badReq = await fetch(server.url, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${server.token}` },
+          body: badJson,
+        });
+        assert.equal(badReq.status, 400);
+        const badPayload = (await badReq.json()) as { error: { code: number } };
+        assert.equal(badPayload.error.code, -32600);
+      }
     } finally {
       await server.close();
       fs.rmSync(tmp, { recursive: true, force: true });

@@ -42,6 +42,19 @@ function isPrivateIpv4(host: string): boolean {
   return a === 100 && b >= 64 && b <= 127;
 }
 
+function mappedIpv4FromIpv6(host: string): string | null {
+  // Handle ::ffff:a.b.c.d and URL-normalized ::ffff:xxYY:zzWW
+  const dotted = /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(host);
+  if (dotted) return dotted[1];
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  if (hex) {
+    const hi = Number.parseInt(hex[1], 16);
+    const lo = Number.parseInt(hex[2], 16);
+    return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+  }
+  return null;
+}
+
 export function isPrivateOrLoopbackHost(hostname: string): boolean {
   const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (!host) return true;
@@ -49,8 +62,13 @@ export function isPrivateOrLoopbackHost(hostname: string): boolean {
     return true;
   }
   if (isPrivateIpv4(host)) return true;
-  if (host === "::1" || host === "::" || host.startsWith("fe80:") || host.startsWith("fc") || host.startsWith("fd")) {
-    return true;
+  if (host.includes(":")) {
+    const mapped = mappedIpv4FromIpv6(host);
+    if (mapped && isPrivateIpv4(mapped)) return true;
+    const bare = host.split("%")[0];
+    if (bare === "::1" || bare === "::") return true;
+    // Link-local fe80::/10 and Unique Local fc00::/7 (require ':' so fc*/fd* domain names pass)
+    if (bare.startsWith("fe80:") || bare.startsWith("fc") || bare.startsWith("fd")) return true;
   }
   return false;
 }

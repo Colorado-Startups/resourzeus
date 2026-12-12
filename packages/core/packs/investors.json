@@ -43,6 +43,7 @@
   },
   "category_priority": ["grants-non-dilutive", "pre-seed-angels", "seed-funds", "growth-equity"],
   "default_category": "pre-seed-angels",
+  "match_mode": "substage-first",
   "category_order": ["pre-seed-angels", "seed-funds", "growth-equity", "grants-non-dilutive"],
   "stages": {
     "idea": { "label": "Pre-Seed", "substages": { "pre-seed": "Pre-Seed", "grants": "Grants" } },

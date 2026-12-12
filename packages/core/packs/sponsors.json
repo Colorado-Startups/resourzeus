@@ -24,6 +24,7 @@
     }
   },
   "category_priority": ["venues-and-hosting", "cloud-and-tooling", "food-and-hospitality", "advisory-sponsors"],
+  "match_mode": "substage-first",
   "category_order": ["venues-and-hosting", "food-and-hospitality", "cloud-and-tooling", "advisory-sponsors"],
   "stages": {
     "idea": { "label": "Meetups", "substages": { "venues": "Venues", "hospitality": "Hospitality" } },

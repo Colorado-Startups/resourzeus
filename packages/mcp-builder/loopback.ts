@@ -64,7 +64,13 @@ export async function startLoopbackBuilderServer(options: {
 
     let parsed: Record<string, unknown>;
     try {
-      parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+      const raw = JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        res.writeHead(400, { "content-type": "application/json" });
+        res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }));
+        return;
+      }
+      parsed = raw as Record<string, unknown>;
     } catch {
       res.writeHead(400, { "content-type": "application/json" });
       res.end(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }));

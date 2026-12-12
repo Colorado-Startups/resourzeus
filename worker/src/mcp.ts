@@ -322,7 +322,16 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
 
   let body: Record<string, unknown>;
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    const raw = (await request.json()) as unknown;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return mcpJson(
+        { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } },
+        400,
+        protocolVersion,
+        "invalid/request",
+      );
+    }
+    body = raw as Record<string, unknown>;
   } catch {
     return mcpJson(
       { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Invalid JSON-RPC payload" } },
@@ -339,9 +348,8 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
     return new Response(null, {
       status: 202,
       headers: {
-        "mcp-protocol-version": protocolVersion,
         "mcp-method": method,
-        "cache-control": "no-store",
+        ...mcpCorsHeaders(protocolVersion),
       },
     });
   }

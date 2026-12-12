@@ -128,6 +128,38 @@ describe("worker/src/mcp & index", () => {
       );
       assert.equal(getSse.status, 405);
 
+      // Notifications include CORS headers; valid non-object JSON returns -32600
+      const notif = await worker.fetch(
+        new Request("https://demo.example/mcp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+        }),
+        env,
+      );
+      assert.equal(notif.status, 202);
+      assert.equal(notif.headers.get("access-control-allow-origin"), "*");
+
+      for (const badJson of ["null", "[]"]) {
+        const badReq = await worker.fetch(
+          new Request("https://demo.example/mcp", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: badJson,
+          }),
+          env,
+        );
+        assert.equal(badReq.status, 400);
+        const badPayload = (await badReq.json()) as { error: { code: number } };
+        assert.equal(badPayload.error.code, -32600);
+      }
+
+      // Non-/mcp static fetches get strict CSP and nosniff security headers
+      const staticRes = await worker.fetch(new Request("https://demo.example/"), env);
+      assert.equal(staticRes.status, 200);
+      assert.match(staticRes.headers.get("content-security-policy") ?? "", /default-src 'self'/);
+      assert.equal(staticRes.headers.get("x-content-type-options"), "nosniff");
+
       // Scheduled heartbeat makes exactly 1 ASSETS subrequest
       const before = getFetchCount();
       await worker.scheduled({}, env);

@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { buildAtlasReport, classifyRecordQuality, computeCoverageGrid } from "../atlas.ts";
 import { buildDirectory } from "../bundle.ts";
 import { main as cliMain } from "../cli.ts";
+import { fetchPage, runHarvest } from "../harvest.ts";
 import { checkTree, detectPromptInjection, embeddedUrls, isPublicHttpUrl, runSafetySelfTest } from "../safety.ts";
 import { canonicalUrl, categoryFor, validateRecord, validateTaxonomy } from "../schema.ts";
 import { parseResourceYaml, ResourceFormatError, serializeResourceYaml } from "../yaml.ts";
@@ -149,8 +150,13 @@ describe("Resourzeus TS Core", () => {
 
   it("enforces public redirect safety, canonicalUrl ports/hashes, investor routing, _headers, fail-closed write, and init --force", async () => {
     assert.equal(isPublicHttpUrl("https://coloradostartups.org/"), true);
+    assert.equal(isPublicHttpUrl("https://fcc.gov/"), true);
+    assert.equal(isPublicHttpUrl("https://fdic.gov/"), true);
     assert.equal(isPublicHttpUrl("http://127.0.0.1:8080/"), false);
     assert.equal(isPublicHttpUrl("http://169.254.169.254/latest/meta-data"), false);
+    assert.equal(isPublicHttpUrl("http://[::ffff:127.0.0.1]/"), false);
+    assert.equal(isPublicHttpUrl("http://[::ffff:169.254.169.254]/latest/meta-data"), false);
+    assert.equal(isPublicHttpUrl("http://[fc00::1]/"), false);
     assert.equal(isPublicHttpUrl("http://localhost:3000/"), false);
 
     assert.equal(canonicalUrl("https://www.example.org/"), canonicalUrl("https://example.org"));
@@ -160,7 +166,7 @@ describe("Resourzeus TS Core", () => {
     const investorsTax = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, "investors.json"), "utf8")) as TaxonomyDoc;
     assert.equal(
       categoryFor(
-        { id: "angel-1", name: "Angel Circle", type: "investor", substage: "pre-seed", tags: ["venture"] },
+        { id: "angel-1", name: "Angel Circle", type: "nonprofit", substage: "pre-seed", tags: ["venture"] },
         investorsTax,
       ),
       "pre-seed-angels",
@@ -183,7 +189,7 @@ describe("Resourzeus TS Core", () => {
     const sponsorsTax = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, "sponsors.json"), "utf8")) as TaxonomyDoc;
     assert.equal(
       categoryFor(
-        { id: "coffee-1", name: "Roaster Sponsor", type: "service-provider", substage: "hospitality", tags: ["local"] },
+        { id: "coffee-1", name: "Roaster Sponsor", type: "coworking", substage: "hospitality", tags: ["local"] },
         sponsorsTax,
       ),
       "food-and-hospitality",
@@ -195,6 +201,11 @@ describe("Resourzeus TS Core", () => {
       ),
       "advisory-sponsors",
     );
+
+    const rootDemoBuild = buildDirectory({ root: path.resolve("."), write: false });
+    assert.equal(rootDemoBuild.exitCode, 0);
+    const techstars = rootDemoBuild.bundle?.resources.find((r) => r.id === "techstars-boulder");
+    assert.equal(techstars?.category, "programs");
 
     // Replacing a URL clears stale cached dead verdict in both Live Beacon shield and micro-bounties
     const startupTax = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, "startups.json"), "utf8")) as TaxonomyDoc;
@@ -265,6 +276,47 @@ describe("Resourzeus TS Core", () => {
       assert.equal(await cliMain(["init", "--pack", "sponsors", "--dir", tmp]), 2);
       assert.equal(await cliMain(["init", "--pack", "sponsors", "--dir", tmp, "--force"]), 0);
       assert.match(fs.readFileSync(path.join(tmp, "resourzeus.config.yaml"), "utf8"), /topic: sponsors/);
+
+      // Harvest blocks private redirects and uses non-startup substage from sponsors taxonomy
+      const origFetch = globalThis.fetch;
+      globalThis.fetch = (async (input: string | URL | Request) => {
+        const target = String(input);
+        if (target === "https://public.example.org/start") {
+          return new Response(null, { status: 302, headers: { location: "https://partner.example.org/hub/" } });
+        }
+        if (target === "https://partner.example.org/hub/") {
+          return new Response(
+            '<html><body><a href="/accelerator-grant">Partner Accelerator Resource</a></body></html>',
+            { status: 200, headers: { "content-type": "text/html" } },
+          );
+        }
+        if (target === "https://public.example.org/ssrf") {
+          return new Response(null, { status: 302, headers: { location: "http://127.0.0.1:9999/internal" } });
+        }
+        throw new Error(`Unexpected URL: ${target}`);
+      }) as typeof fetch;
+      try {
+        await assert.rejects(() => fetchPage("https://public.example.org/ssrf", "TestAgent"), /blocked non-public/);
+        const fetched = await fetchPage("https://public.example.org/start", "TestAgent");
+        assert.equal(fetched.finalUrl, "https://partner.example.org/hub/");
+
+        fs.writeFileSync(
+          path.join(tmp, "sources.yaml"),
+          "sources:\n  - id: partner\n    name: Partner Directory\n    url: https://public.example.org/start\n    discovery: page\n    kind: public-directory\n",
+          "utf8",
+        );
+        const harvested = await runHarvest({ root: tmp, limit: 1 });
+        assert.equal(harvested.exitCode, 0);
+        assert.equal(harvested.proposalsCount, 1);
+        const propYaml = fs.readFileSync(
+          path.join(tmp, "dist", "harvest-proposals", "partner-accelerator-resource.yaml"),
+          "utf8",
+        );
+        assert.match(propYaml, /url: "https:\/\/partner\.example\.org\/accelerator-grant"/);
+        assert.match(propYaml, /substage: advisory/);
+      } finally {
+        globalThis.fetch = origFetch;
+      }
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

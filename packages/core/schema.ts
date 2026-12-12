@@ -109,6 +109,23 @@ export function categoryFor(record: Partial<ResourceRecord>, taxonomy: TaxonomyD
     .join(" ")
     .toLowerCase();
 
+  if (taxonomy.match_mode === "substage-first") {
+    for (const category of taxonomy.category_priority ?? []) {
+      const rule = taxonomy.categories?.[category]?.match;
+      if (!rule) continue;
+      if (record.id && rule.ids?.includes(record.id)) return category;
+      if (record.substage && rule.substages?.includes(record.substage)) return category;
+    }
+    for (const category of taxonomy.category_priority ?? []) {
+      const rule = taxonomy.categories?.[category]?.match;
+      if (!rule) continue;
+      if (rule.tags?.some((t) => tags.has(t))) return category;
+      if (record.type && rule.types?.includes(record.type)) return category;
+      if (rule.keywords?.some((kw) => haystack.includes(kw.toLowerCase()))) return category;
+    }
+    return taxonomy.default_category ?? Object.keys(taxonomy.categories ?? {})[0] ?? "service-providers";
+  }
+
   for (const category of taxonomy.category_priority ?? []) {
     const rule = taxonomy.categories?.[category]?.match;
     if (!rule) continue;
