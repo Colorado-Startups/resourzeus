@@ -1,0 +1,32 @@
+{
+  "schema": "colorado-startups.resources.taxonomy/v1",
+  "topic": "custom",
+  "categories": {
+    "guides": {
+      "label": "Guides & Docs",
+      "summary": "Reference playbooks and tutorials.",
+      "match": { "types": ["education"], "substages": ["guides"], "tags": ["guide"], "keywords": ["guide"] }
+    },
+    "tools": {
+      "label": "Tools & Software",
+      "summary": "Open-source tools and utilities.",
+      "match": { "types": ["tool"], "substages": ["tools"], "tags": ["tool"], "keywords": ["tool"] }
+    },
+    "communities": {
+      "label": "Communities",
+      "summary": "Groups, forums and peer networks.",
+      "match": { "types": ["community"], "substages": ["communities"], "tags": ["community"], "keywords": ["community"] }
+    }
+  },
+  "category_priority": ["guides", "tools", "communities"],
+  "category_order": ["guides", "tools", "communities"],
+  "stages": {
+    "idea": { "label": "Getting Started", "substages": { "guides": "Guides" } },
+    "launch": { "label": "Building", "substages": { "tools": "Tools" } },
+    "growth": { "label": "Scaling", "substages": { "communities": "Communities" } },
+    "support": { "label": "Ongoing", "substages": { "communities": "Communities", "guides": "Guides" } }
+  },
+  "regions": {
+    "statewide": { "label": "Everywhere / Online", "cities": ["statewide"], "corridor": "statewide" }
+  }
+}

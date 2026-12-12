@@ -18,6 +18,8 @@ jobs:
     with:
       node-version: "24"
       short: |
-        node -v
-        test -f AGENTS.md && test -f SECURITY.md && test -f PRIVACY.md && test -f THREAT-MODEL.md
+        node packages/core/cli.ts check --self-test
+        node packages/core/cli.ts check
+        npm test
+        npm run typecheck
       standard: bash tools/secret_scan.sh

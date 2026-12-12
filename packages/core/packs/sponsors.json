@@ -1,0 +1,38 @@
+{
+  "schema": "colorado-startups.resources.taxonomy/v1",
+  "topic": "sponsors",
+  "categories": {
+    "venues-and-hosting": {
+      "label": "Venues & Hosting",
+      "summary": "Event spaces, auditoriums and meetup host sponsors.",
+      "match": { "types": ["coworking", "community"], "substages": ["venues"], "tags": ["venue", "space"], "keywords": ["venue", "space"] }
+    },
+    "food-and-hospitality": {
+      "label": "Food & Hospitality",
+      "summary": "Catering, coffee and reception sponsors for gatherings.",
+      "match": { "types": ["service-provider"], "substages": ["hospitality"], "tags": ["food", "catering"], "keywords": ["catering", "coffee"] }
+    },
+    "cloud-and-tooling": {
+      "label": "Cloud & Dev Tooling",
+      "summary": "Compute credits, developer tools and platform sponsors.",
+      "match": { "types": ["tool"], "substages": ["credits"], "tags": ["cloud", "credits"], "keywords": ["credits", "cloud"] }
+    },
+    "advisory-sponsors": {
+      "label": "Legal & Financial Sponsors",
+      "summary": "Law firms, banks and accounting sponsors supporting founders.",
+      "match": { "types": ["service-provider"], "substages": ["advisory"], "tags": ["legal", "banking"], "keywords": ["legal", "accounting", "bank"] }
+    }
+  },
+  "category_priority": ["venues-and-hosting", "cloud-and-tooling", "food-and-hospitality", "advisory-sponsors"],
+  "category_order": ["venues-and-hosting", "food-and-hospitality", "cloud-and-tooling", "advisory-sponsors"],
+  "stages": {
+    "idea": { "label": "Meetups", "substages": { "venues": "Venues", "hospitality": "Hospitality" } },
+    "launch": { "label": "Hackathons", "substages": { "credits": "Credits", "venues": "Venues" } },
+    "growth": { "label": "Demo Days", "substages": { "advisory": "Advisory", "venues": "Venues" } },
+    "support": { "label": "Annual Partners", "substages": { "advisory": "Advisory", "credits": "Credits" } }
+  },
+  "regions": {
+    "local": { "label": "Local Chapters", "cities": ["Denver", "Boulder"], "corridor": "local" },
+    "statewide": { "label": "Regional / Online", "cities": ["statewide"], "corridor": "statewide" }
+  }
+}
