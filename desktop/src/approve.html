@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' ipc: http://ipc.localhost; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <title>Approve Directory Pull Request</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="seal" aria-hidden="true">PR</div>
+      <div>
+        <h1>Review &amp; Approve Directory Pull Request</h1>
+        <p class="subtitle">Isolated confirmation gate. Resourzeus never pushes to main or opens a PR without your click here.</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="card">
+      <div class="card-head">
+        <h2>Pending Staging Summary</h2>
+        <span class="pill" id="approve-status">Awaiting Decision</span>
+      </div>
+      <p class="muted" id="approve-summary">Review target branch and safety status before approving.</p>
+      <div class="row mt-1">
+        <button type="button" id="btn-cancel-approve" class="btn-secondary">Cancel</button>
+        <button type="button" id="btn-confirm-approve" class="btn-primary">Approve &amp; Stage PR</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="approve.js"></script>
+</body>
+</html>

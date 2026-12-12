@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Resourzeus",
+  "version": "1.0.0",
+  "identifier": "org.coloradostartups.resourzeus",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Resourzeus",
+        "url": "index.html",
+        "width": 1160,
+        "height": 800,
+        "minWidth": 420,
+        "minHeight": 500
+      },
+      {
+        "label": "approve",
+        "title": "Approve Directory Pull Request",
+        "url": "approve.html",
+        "width": 520,
+        "height": 340,
+        "visible": false,
+        "resizable": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["appimage", "deb"],
+    "publisher": "Colorado Startups",
+    "copyright": "Copyright 2026 Colorado Startups (Apache-2.0)",
+    "category": "DeveloperTool",
+    "shortDescription": "Build exhaustive verified community resource directories with Atlas Mastery and AI Desktop MCP.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ]
+  }
+}

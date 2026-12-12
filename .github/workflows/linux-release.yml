@@ -1,0 +1,49 @@
+name: linux-release
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - "Dockerfile.linux-build"
+      - ".github/workflows/linux-release.yml"
+      - "desktop/**"
+
+permissions: {}
+
+concurrency:
+  group: linux-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux-bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Build Ubuntu 22.04 container image for GLIBC compatibility
+        run: docker build -f Dockerfile.linux-build -t resourzeus-linux-builder .
+
+      - name: Extract AppImage, Deb, and Cargo.lock artifacts
+        run: |
+          mkdir -p dist-linux
+          cid=$(docker create resourzeus-linux-builder)
+          docker cp "$cid:/workspace/desktop/src-tauri/target/release/bundle" dist-linux/bundle
+          docker cp "$cid:/workspace/desktop/src-tauri/Cargo.lock" dist-linux/Cargo.lock
+          docker rm "$cid"
+          ls -la dist-linux/bundle/appimage/ dist-linux/bundle/deb/
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb5ed20dc6bdf53dc05f22e25 # v6.0.0
+        with:
+          name: resourzeus-linux-bundles
+          path: |
+            dist-linux/bundle/appimage/*.AppImage
+            dist-linux/bundle/deb/*.deb
+            dist-linux/Cargo.lock
+          retention-days: 30

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "approve",
+  "description": "Isolated confirmation capability for the explicit PR approval window.",
+  "windows": ["approve"],
+  "permissions": ["core:window:default"]
+}

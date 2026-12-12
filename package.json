@@ -19,7 +19,7 @@
     "README.md"
   ],
   "scripts": {
-    "test": "node --test packages/*/test/*.test.ts worker/test/*.test.ts",
+    "test": "node --test packages/*/test/*.test.ts worker/test/*.test.ts desktop/test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "prepack": "tsc --noEmit false --outDir dist-bin",
     "check": "node packages/core/cli.ts check",
