@@ -28,29 +28,79 @@ impl Default for DesktopState {
 
 #[tauri::command]
 fn atlas_snapshot(pack: String) -> serde_json::Value {
+    let seeded: &[(&str, &str, u32)] = match pack.as_str() {
+        "investors" => &[
+            ("funding", "metro-central", 2),
+            ("funding", "metro-north", 1),
+            ("programs", "metro-central", 1),
+            ("communities-and-spaces", "statewide", 1),
+        ],
+        "sponsors" => &[
+            ("communities-and-spaces", "metro-central", 2),
+            ("communities-and-spaces", "metro-north", 1),
+            ("service-providers", "metro-central", 1),
+            ("programs", "statewide", 1),
+        ],
+        _ => &[
+            ("funding", "metro-central", 1),
+            ("programs", "metro-north", 2),
+            ("communities-and-spaces", "metro-central", 1),
+            ("communities-and-spaces", "metro-north", 1),
+            ("service-providers", "statewide", 1),
+        ],
+    };
+    let categories = ["funding", "programs", "communities-and-spaces", "service-providers"];
+    let regions = ["metro-central", "metro-north", "statewide"];
+    let mut cells = Vec::with_capacity(categories.len() * regions.len());
+    let mut bounties = Vec::new();
+    let mut covered = 0usize;
+    for category in categories {
+        for region in regions {
+            let count = seeded
+                .iter()
+                .find(|(c, r, _)| *c == category && *r == region)
+                .map(|(_, _, n)| *n)
+                .unwrap_or(0);
+            if count > 0 {
+                covered += 1;
+            } else if bounties.len() < 4 {
+                bounties.push(serde_json::json!({
+                    "id": format!("gap-{category}-{region}"),
+                    "title": format!("Add 1 {category} listing in {region}"),
+                    "estimated_seconds": 60
+                }));
+            }
+            let band = if count == 0 {
+                "uncharted"
+            } else if count < 3 {
+                "seeded"
+            } else {
+                "illuminated"
+            };
+            cells.push(serde_json::json!({
+                "category": category,
+                "region": region,
+                "count": count,
+                "band": band
+            }));
+        }
+    }
+    let total_cells = cells.len();
+    let pct = 20 + ((covered * 80) / total_cells);
     serde_json::json!({
         "pack": pack,
-        "endowed_launch_percent": 53,
-        "covered_cells": 5,
-        "total_cells": 12,
+        "endowed_launch_percent": pct,
+        "covered_cells": covered,
+        "total_cells": total_cells,
         "shields": [
             { "id": "clean-atlas", "name": "Clean Atlas", "plain_label": "Duplicate audit", "passed": true },
             { "id": "live-beacon", "name": "Live Beacon", "plain_label": "Link freshness", "passed": true },
             { "id": "pure-scroll", "name": "Pure Scroll", "plain_label": "Safety & AI hygiene", "passed": true },
-            { "id": "zero-fog", "name": "Zero Fog", "plain_label": "Coverage completeness", "passed": false },
+            { "id": "zero-fog", "name": "Zero Fog", "plain_label": "Coverage completeness", "passed": covered == total_cells },
             { "id": "pantheon-sync", "name": "Pantheon Sync", "plain_label": "MCP & Web quality", "passed": false }
         ],
-        "coverage_cells": [
-            { "category": "funding", "region": "metro-central", "count": 1, "band": "seeded" },
-            { "category": "programs", "region": "metro-north", "count": 2, "band": "seeded" },
-            { "category": "communities-and-spaces", "region": "metro-central", "count": 1, "band": "seeded" },
-            { "category": "communities-and-spaces", "region": "metro-north", "count": 1, "band": "seeded" },
-            { "category": "service-providers", "region": "statewide", "count": 1, "band": "seeded" }
-        ],
-        "micro_bounties": [
-            { "id": "gap-funding-metro-north", "title": "Add 1 Funding listing in North Metro", "estimated_seconds": 60 },
-            { "id": "gap-programs-statewide", "title": "Add 1 Programs listing in Statewide", "estimated_seconds": 60 }
-        ]
+        "coverage_cells": cells,
+        "micro_bounties": bounties
     })
 }
 
