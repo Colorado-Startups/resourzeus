@@ -30,6 +30,59 @@ const SCHEME_URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>()\[\]{}"']+/gi;
 export const BARE_DOMAIN_RE =
   /\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|io|dev|ai|co|edu|gov|app|vc|us)(?:\/[^\s<>()\[\]{}"']*)?/gi;
 
+function isPrivateIpv4(host: string): boolean {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!match) return false;
+  const [a, b, c, d] = match.slice(1).map(Number);
+  if ([a, b, c, d].some((n) => n > 255)) return true;
+  if (a === 10 || a === 127 || a === 0) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  return a === 100 && b >= 64 && b <= 127;
+}
+
+function mappedIpv4FromIpv6(host: string): string | null {
+  // Handle ::ffff:a.b.c.d and URL-normalized ::ffff:xxYY:zzWW
+  const dotted = /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(host);
+  if (dotted) return dotted[1];
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  if (hex) {
+    const hi = Number.parseInt(hex[1], 16);
+    const lo = Number.parseInt(hex[2], 16);
+    return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+  }
+  return null;
+}
+
+export function isPrivateOrLoopbackHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  if (!host) return true;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+    return true;
+  }
+  if (isPrivateIpv4(host)) return true;
+  if (host.includes(":")) {
+    const mapped = mappedIpv4FromIpv6(host);
+    if (mapped && isPrivateIpv4(mapped)) return true;
+    const bare = host.split("%")[0];
+    if (bare === "::1" || bare === "::") return true;
+    // Link-local fe80::/10 and Unique Local fc00::/7 (require ':' so fc*/fd* domain names pass)
+    if (bare.startsWith("fe80:") || bare.startsWith("fc") || bare.startsWith("fd")) return true;
+  }
+  return false;
+}
+
+export function isPublicHttpUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    return !isPrivateOrLoopbackHost(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export const INJECTION_PATTERNS: ReadonlyArray<{ name: string; pattern: RegExp }> = [
   {
     name: "ignore previous instructions",

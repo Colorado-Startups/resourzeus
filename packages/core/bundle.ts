@@ -374,6 +374,7 @@ export function buildDirectory(options: {
   root: string;
   write?: boolean;
   siteOrigin?: string;
+  mcpLive?: boolean;
 }): {
   exitCode: number;
   bundle?: BundleDoc;
@@ -539,8 +540,18 @@ export function buildDirectory(options: {
       linkHealth = null;
     }
   }
-  const safetyClean = checkTree(root).length === 0;
-  const atlas = buildAtlasReport(enriched, taxonomy, { safetyClean, linkHealth });
+  const safetyFindings = checkTree(root);
+  const safetyClean = safetyFindings.length === 0;
+  if (options.write && !safetyClean) {
+    return {
+      exitCode: 2,
+      errors: safetyFindings,
+      domainWarnings,
+      urlWarnings,
+      summaryLines: [`safety: ${safetyFindings.length} finding(s) block public bundle write`],
+    };
+  }
+  const atlas = buildAtlasReport(enriched, taxonomy, { safetyClean, mcpLive: options.mcpLive, linkHealth });
   const aiMd = renderAiMarkdown(bundle, categoriesOut, config);
 
   if (options.write) {
@@ -559,6 +570,18 @@ export function buildDirectory(options: {
     fs.writeFileSync(path.join(pubDir, "styles.css"), `${renderStaticCss()}\n`, "utf8");
     fs.writeFileSync(path.join(pubDir, "app.js"), renderStaticAppJs(), "utf8");
     fs.writeFileSync(path.join(pubDir, "index.html"), renderStaticHtml(bundle, categoriesOut, atlas, config), "utf8");
+    fs.writeFileSync(
+      path.join(pubDir, "_headers"),
+      [
+        "/*",
+        "  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'",
+        "  X-Content-Type-Options: nosniff",
+        "  Referrer-Policy: no-referrer",
+        "  Permissions-Policy: geolocation=(), microphone=(), camera=()",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
     const origin = (options.siteOrigin ?? config.public_url ?? "https://resourzeus-demo.coloradostartups.workers.dev").replace(
       /\/+$/,
       "",

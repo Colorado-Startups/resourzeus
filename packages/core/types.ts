@@ -74,6 +74,7 @@ export interface TaxonomyDoc {
   corridors?: Record<string, CorridorSpec>;
   allowed_types?: string[];
   default_category?: string;
+  match_mode?: "priority" | "substage-first";
 }
 
 export interface CoverageCell {

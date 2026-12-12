@@ -10,7 +10,10 @@ import { runLinkCheck } from "./links.ts";
 import { CannotCheckError, checkTree, runSafetySelfTest } from "./safety.ts";
 import { serializeResourceYaml } from "./yaml.ts";
 
-const PACKS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "packs");
+const HERE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const PACKS_DIR = fs.existsSync(path.join(HERE_DIR, "packs"))
+  ? path.join(HERE_DIR, "packs")
+  : path.resolve(HERE_DIR, "../../../packages/core/packs");
 
 function printHelp(): void {
   console.log(`resourzeus CLI (Node 24+ zero-dependency TypeScript)
@@ -25,13 +28,13 @@ Usage:
 `);
 }
 
-function argValue(args: string[], flag: string): string | undefined {
+function argValue(args: readonly string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
   return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : undefined;
 }
 
-async function main(): Promise<number> {
-  const [, , cmd, ...rest] = process.argv;
+export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+  const [cmd, ...rest] = argv;
   const root = path.resolve(argValue(rest, "--root") ?? process.cwd());
 
   if (!cmd || cmd === "--help" || cmd === "-h") {
@@ -61,7 +64,10 @@ async function main(): Promise<number> {
     const checkOnly = rest.includes("--check") || cmd === "atlas";
     const result = buildDirectory({ root, write: !checkOnly });
     for (const line of result.summaryLines) console.log(line);
-    if (result.exitCode !== 0) return result.exitCode;
+    if (result.exitCode !== 0) {
+      for (const err of result.errors) console.error(err);
+      return result.exitCode;
+    }
     if (cmd === "atlas" && result.atlas) {
       console.log(JSON.stringify(result.atlas, null, 2));
     } else {
@@ -89,16 +95,23 @@ async function main(): Promise<number> {
   if (cmd === "init") {
     const pack = argValue(rest, "--pack") ?? "startups";
     const targetDir = path.resolve(argValue(rest, "--dir") ?? process.cwd());
+    const force = rest.includes("--force");
     const name = argValue(rest, "--name") ?? `${pack[0].toUpperCase()}${pack.slice(1)} Resource Directory`;
     const packPath = path.join(PACKS_DIR, `${pack}.json`);
     if (!fs.existsSync(packPath)) {
       console.error(`init: unknown pack ${pack}`);
       return 2;
     }
+    const configOut = path.join(targetDir, "resourzeus.config.yaml");
+    const taxOut = path.join(targetDir, "taxonomy.json");
+    if (!force && (fs.existsSync(configOut) || fs.existsSync(taxOut))) {
+      console.error(`init: directory already initialized (${targetDir}); pass --force to overwrite`);
+      return 2;
+    }
     fs.mkdirSync(path.join(targetDir, "data", "resources", "support"), { recursive: true });
-    fs.copyFileSync(packPath, path.join(targetDir, "taxonomy.json"));
+    fs.copyFileSync(packPath, taxOut);
     fs.writeFileSync(
-      path.join(targetDir, "resourzeus.config.yaml"),
+      configOut,
       `name: ${JSON.stringify(name)}\ntopic: ${pack}\nattribution: "Resourzeus is an AI directory agent built with Colorado Startups."\n`,
       "utf8",
     );

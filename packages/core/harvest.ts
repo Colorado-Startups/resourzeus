@@ -1,7 +1,7 @@
 // Review-only AI/public-source discovery helper (port of Colorado-Startups/resources harvest.mjs).
 import fs from "node:fs";
 import path from "node:path";
-import { detectPromptInjection, embeddedUrls } from "./safety.ts";
+import { detectPromptInjection, embeddedUrls, isPublicHttpUrl } from "./safety.ts";
 import { canonicalUrl } from "./schema.ts";
 import { serializeResourceYaml } from "./yaml.ts";
 import type { BundleDoc } from "./types.ts";
@@ -120,21 +120,49 @@ function extractAnchors(html: string, base: string): Array<{ text: string; url: 
   return out;
 }
 
-async function fetchPage(url: string, userAgent: string): Promise<string> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
+export async function fetchPage(url: string, userAgent: string, maxRedirects = 5): Promise<{ html: string; finalUrl: string }> {
+  let current = url;
+  for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    if (!isPublicHttpUrl(current)) {
+      throw new Error(`blocked non-public fetch target: ${current}`);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(current, {
+        redirect: "manual",
+        signal: controller.signal,
+        headers: { "user-agent": userAgent },
+      });
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        if (!location) throw new Error(`HTTP ${response.status} redirect without location`);
+        current = new URL(location, current).toString();
+        continue;
+      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const ctype = response.headers.get("content-type") ?? "";
+      if (!ctype.includes("text/html")) return { html: "", finalUrl: response.url || current };
+      return { html: (await response.text()).slice(0, 600000), finalUrl: response.url || current };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error(`too many redirects fetching ${url}`);
+}
+
+function defaultDiscoveryTarget(root: string): { stage: string; substage: string } {
+  const taxPath = path.join(root, "taxonomy.json");
+  if (!fs.existsSync(taxPath)) return { stage: "support", substage: "organizations" };
   try {
-    const response = await fetch(url, {
-      redirect: "follow",
-      signal: controller.signal,
-      headers: { "user-agent": userAgent },
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const ctype = response.headers.get("content-type") ?? "";
-    if (!ctype.includes("text/html")) return "";
-    return (await response.text()).slice(0, 600000);
-  } finally {
-    clearTimeout(timer);
+    const tax = JSON.parse(fs.readFileSync(taxPath, "utf8")) as {
+      stages?: Record<string, { substages?: Record<string, string> }>;
+    };
+    const stage = tax.stages?.support ? "support" : Object.keys(tax.stages ?? {})[0] ?? "support";
+    const substage = Object.keys(tax.stages?.[stage]?.substages ?? {})[0] ?? "organizations";
+    return { stage, substage };
+  } catch {
+    return { stage: "support", substage: "organizations" };
   }
 }
 
@@ -183,13 +211,14 @@ export async function runHarvest(options: {
   const errors: Array<{ source: string; error: string }> = [];
   const limit = options.limit ?? Infinity;
 
+  const discoveryTarget = defaultDiscoveryTarget(options.root);
   for (const source of sources.slice(0, limit)) {
     try {
-      const html = await fetchPage(source.url, options.userAgent ?? "Resourzeus weekly discovery");
+      const { html, finalUrl } = await fetchPage(source.url, options.userAgent ?? "Resourzeus weekly discovery");
       if (!html) continue;
       const seen = new Set<string>();
       const found: Array<{ text: string; url: string }> = [];
-      for (const anchor of extractAnchors(html, source.url)) {
+      for (const anchor of extractAnchors(html, finalUrl)) {
         const key = `${anchor.text.toLowerCase()}|${anchor.url}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -214,8 +243,8 @@ export async function runHarvest(options: {
           id,
           name: clean,
           url: anchor.url,
-          stage: "support",
-          substage: "organizations",
+          stage: discoveryTarget.stage,
+          substage: discoveryTarget.substage,
           city: "statewide",
           type: inferType(clean),
           description,

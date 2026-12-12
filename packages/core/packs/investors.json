@@ -6,7 +6,6 @@
       "label": "Pre-seed & Angels",
       "summary": "Angel syndicates, micro-VCs and first-check funds.",
       "match": {
-        "types": ["investor"],
         "substages": ["pre-seed"],
         "tags": ["angel", "pre-seed"],
         "keywords": ["angel", "pre-seed", "micro"]
@@ -16,7 +15,6 @@
       "label": "Seed Funds",
       "summary": "Institutional seed and early-stage venture funds.",
       "match": {
-        "types": ["investor"],
         "substages": ["seed"],
         "tags": ["seed", "venture-capital"],
         "keywords": ["seed fund", "lead investor"]
@@ -44,6 +42,8 @@
     }
   },
   "category_priority": ["grants-non-dilutive", "pre-seed-angels", "seed-funds", "growth-equity"],
+  "default_category": "pre-seed-angels",
+  "match_mode": "substage-first",
   "category_order": ["pre-seed-angels", "seed-funds", "growth-equity", "grants-non-dilutive"],
   "stages": {
     "idea": { "label": "Pre-Seed", "substages": { "pre-seed": "Pre-Seed", "grants": "Grants" } },

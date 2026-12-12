@@ -55,9 +55,13 @@ export function canonicalDomain(url: string): string {
 export function canonicalUrl(url: string): string {
   try {
     const parsed = new URL(url);
+    const protocol = parsed.protocol.toLowerCase();
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const defaultPort = protocol === "https:" ? "443" : protocol === "http:" ? "80" : "";
+    const port = parsed.port && parsed.port !== defaultPort ? `:${parsed.port}` : "";
     const pathname = parsed.pathname.replace(/\/+$/, "") || "/";
-    return `${parsed.protocol.toLowerCase()}//${host}${pathname}${parsed.search}`;
+    const hash = parsed.hash && parsed.hash !== "#" ? parsed.hash : "";
+    return `${protocol}//${host}${port}${pathname}${parsed.search}${hash}`;
   } catch {
     return "";
   }
@@ -104,6 +108,23 @@ export function categoryFor(record: Partial<ResourceRecord>, taxonomy: TaxonomyD
     .map((key) => String((record as Record<string, unknown>)[key] ?? ""))
     .join(" ")
     .toLowerCase();
+
+  if (taxonomy.match_mode === "substage-first") {
+    for (const category of taxonomy.category_priority ?? []) {
+      const rule = taxonomy.categories?.[category]?.match;
+      if (!rule) continue;
+      if (record.id && rule.ids?.includes(record.id)) return category;
+      if (record.substage && rule.substages?.includes(record.substage)) return category;
+    }
+    for (const category of taxonomy.category_priority ?? []) {
+      const rule = taxonomy.categories?.[category]?.match;
+      if (!rule) continue;
+      if (rule.tags?.some((t) => tags.has(t))) return category;
+      if (record.type && rule.types?.includes(record.type)) return category;
+      if (rule.keywords?.some((kw) => haystack.includes(kw.toLowerCase()))) return category;
+    }
+    return taxonomy.default_category ?? Object.keys(taxonomy.categories ?? {})[0] ?? "service-providers";
+  }
 
   for (const category of taxonomy.category_priority ?? []) {
     const rule = taxonomy.categories?.[category]?.match;

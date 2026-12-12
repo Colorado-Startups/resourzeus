@@ -1,0 +1,11 @@
+{
+  "name": "resourzeus",
+  "version": "1.0.0",
+  "description": "Resourzeus directory explorer and Atlas Mastery curation companion (by Colorado Startups).",
+  "author": {
+    "name": "Colorado Startups",
+    "url": "https://coloradostartups.org"
+  },
+  "license": "Apache-2.0",
+  "mcpServers": "./.mcp.json"
+}
