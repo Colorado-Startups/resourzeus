@@ -7,15 +7,3 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-  - package-ecosystem: npm
-    directory: /
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 14
-  - package-ecosystem: cargo
-    directory: /desktop/src-tauri
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 14
