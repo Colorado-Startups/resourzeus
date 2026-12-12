@@ -34,6 +34,17 @@ function esc(value: unknown): string {
     .replace(/"/g, "&quot;");
 }
 
+function validHttpUrl(value: unknown): string {
+  const raw = String(value ?? "").trim();
+  if (!/^https?:\/\//i.test(raw)) return "";
+  try {
+    const u = new URL(raw);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
 function mdCell(value: unknown): string {
   return String(value ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
@@ -148,6 +159,7 @@ function renderStaticCss(): string {
     ".shield.pass{background:var(--ok);color:#FFFFFF;border-color:var(--ok)}.shield.fail{background:var(--fog);color:var(--ink)}",
     ".list{list-style:none;padding:0;margin:.75rem 0;display:grid;gap:.5rem}.item{background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:.65rem .85rem}",
     ".meta{color:var(--dim);font-size:.85rem}.hidden{display:none!important}.no-motion *{transition:none!important;animation:none!important}",
+    ".scroll-x{overflow-x:auto}.mt-1{margin-top:1rem}",
     "dialog{border:2px solid var(--ink);border-radius:10px;padding:1.2rem;max-width:34rem;width:92%;color:var(--ink);background:var(--bg)}",
     "pre{background:var(--surface);padding:.65rem;border-radius:6px;overflow-x:auto;font-size:.8rem}",
   ].join("\n");
@@ -210,8 +222,9 @@ function renderStaticAppJs(): string {
     for (const it of matched.slice(0, 40)) {
       const li = document.createElement("li");
       li.className = "item";
+      const safeHref = /^https?:\\/\\//i.test(String(it.url || "")) ? it.url : "#";
       const a = document.createElement("a");
-      a.href = it.url;
+      a.href = safeHref;
       a.rel = "noopener noreferrer";
       a.textContent = it.name;
       const meta = document.createElement("div");
@@ -274,8 +287,8 @@ function renderStaticHtml(
   const bountyRows = atlas.micro_bounties
     .slice(0, 6)
     .map((b) => {
-      const repoUrl = config.repo_url ?? "https://github.com/Colorado-Startups/resourzeus";
-      const issueUrl = `${repoUrl}/issues/new?title=${encodeURIComponent(b.title)}&body=${encodeURIComponent(b.plain_action)}`;
+      const repoUrl = validHttpUrl(config.repo_url) || "https://github.com/Colorado-Startups/resourzeus";
+      const issueUrl = `${repoUrl.replace(/\/+$/, "")}/issues/new?title=${encodeURIComponent(b.title)}&body=${encodeURIComponent(b.plain_action)}`;
       return `<li class="item"><strong>${esc(b.title)}</strong> <span class="meta">(~${b.estimated_seconds}s)</span><div>${esc(b.plain_action)} <a href="${esc(issueUrl)}" rel="noopener">Open suggestion</a></div></li>`;
     })
     .join("");
@@ -320,17 +333,17 @@ function renderStaticHtml(
     <h2>Atlas Mastery (Coverage &amp; Quality Checks)</h2>
     <div class="shields">${shieldChips}</div>
     <h3>Coverage Matrix (Uncharted = 0, Scouted = 1-4, Charted = 5-14, Illuminated = 15+)</h3>
-    <div style="overflow-x:auto">
+    <div class="scroll-x">
       <table>
         <thead><tr><th>Category \\ Region</th>${regionKeys.map((r) => `<th>${esc(regions[r]?.label ?? r)}</th>`).join("")}</tr></thead>
         <tbody>${gridRows}</tbody>
       </table>
     </div>
-    <h3 style="margin-top:1rem">60-Second Micro-Bounties (Fill Gaps &amp; Verify Links)</h3>
+    <h3 class="mt-1">60-Second Micro-Bounties (Fill Gaps &amp; Verify Links)</h3>
     <ul class="list">${bountyRows || '<li class="item">All active regions and links verified.</li>'}</ul>
   </section>
 
-  <section class="card" style="margin-top:1rem" aria-label="Browse directory">
+  <section class="card mt-1" aria-label="Browse directory">
     <h2>Browse Directory</h2>
     <div class="controls">
       <input id="q" type="search" placeholder="Search listings, cities, tags" aria-label="Search listings">

@@ -13,7 +13,7 @@ flowchart LR
 | Runtime Dependencies | `0` npm packages (`Node >= 24`) | Enforced |
 | Safety Gates | `16 / 16` deterministic self-tests | Enforced |
 | Buyer Monthly Edge Cost | `$0` (Static Assets + Free `/mcp` + GitHub Actions) | Designed |
-| Desktop Platforms | Free Linux `.AppImage` / `.deb` + `$99` Store Kit (`resourzeus-pro`) | In build |
+| Desktop Platforms | Free Linux `.AppImage` / `.deb` (`Tauri 2` OSS) | In build |
 
 - [Architecture](Architecture)
 - [Atlas Mastery Gamification](Atlas-Mastery)

@@ -14,7 +14,7 @@ import type {
   ShieldStatus,
   TaxonomyDoc,
 } from "./types.ts";
-import { canonicalDomain } from "./schema.ts";
+import { canonicalDomain, canonicalUrl } from "./schema.ts";
 
 export function coverageBandForCount(count: number): CoverageBand {
   if (count <= 0) return "uncharted";
@@ -182,7 +182,7 @@ export function evaluateShields(params: {
   let urlDupes = 0;
   for (const item of params.resources) {
     if (item.status === "dead") continue;
-    const key = item.url.replace(/\/+$/, "").toLowerCase();
+    const key = canonicalUrl(item.url) || item.url.replace(/\/+$/, "").toLowerCase();
     const next = (urlCounts.get(key) ?? 0) + 1;
     urlCounts.set(key, next);
     if (next === 2) urlDupes += 1;
