@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.colorado-startups/resourzeus",
+  "name": "io.github.Colorado-Startups/resourzeus",
   "title": "Resourzeus Directory MCP",
   "description": "Read-only MCP server for searching community resources, guided paths, and Atlas coverage.",
   "repository": {
