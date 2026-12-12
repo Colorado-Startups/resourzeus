@@ -1,0 +1,24 @@
+# Resourzeus (`re-SOR-zoos`)
+
+[![Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-005DE0.svg)](LICENSE)
+[![Cloudflare Free Edge](https://img.shields.io/badge/Stack-GitHub%20%2B%20Cloudflare%20%2B%20MCP-001970.svg)](THREAT-MODEL.md)
+
+| Surface | [Resourzeus Wiki](https://github.com/Colorado-Startups/resourzeus/wiki) · [Board #41](https://github.com/orgs/Colorado-Startups/projects/41) · [Issues](https://github.com/Colorado-Startups/resourzeus/issues) · [Colorado Flagship (`resources`)](https://github.com/Colorado-Startups/resources) |
+| --- | --- |
+
+Open-source topic-agnostic exhaustive resource directory engine, **Atlas Mastery** completeness system, hybrid `$0` Cloudflare Static Assets + stateless `/mcp` (`2026-07-28`), Dual MCP (`Public Directory` + `Local Builder`), and free Linux desktop installer.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  YAML["1. Topic Pack + YAML Corpus<br/>(Startups · Investors · Sponsors · Custom)"] --> TS["2. Pure Erasable TS Core<br/>(16 Safety Gates + Atlas Engine)"]
+  TS --> CDN["3. Cloudflare Static Assets<br/>(Unlimited $0 CDN: HTML, JSON, AI.md)"]
+  TS --> MCP["Stateless /mcp Worker<br/>(run_worker_first: /mcp)"]
+  MCP --> AI["8 Approved AI Desktops<br/>(OIDC MCP Registry + Setup ZIP)"]
+```
+
+## Governance & Community
+
+- **Contributing**: Sign off every commit (`git commit -s`, DCO). See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- **Security & Privacy**: See [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md), [THREAT-MODEL.md](THREAT-MODEL.md), and [SUPPORT.md](SUPPORT.md).
