@@ -1,4 +1,4 @@
-//! Resourzeus Desktop Tauri library: write-only keyring auth, isolated PR approval, and local Builder MCP status.
+//! Resourzeus Desktop Tauri library: write-only keyring auth, isolated PR approval, and local Builder MCP listener.
 
 mod builder_mcp;
 mod cloudflare;
@@ -6,12 +6,11 @@ mod github;
 mod oauth;
 
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WindowEvent};
 
 struct DesktopState {
-    _github_session_ok: Mutex<bool>,
-    _cloudflare_session_ok: Mutex<bool>,
     builder_session_token: Mutex<Option<String>>,
+    builder_port: Mutex<Option<u16>>,
     pending_branch: Mutex<Option<String>>,
     last_decision: Mutex<Option<bool>>,
 }
@@ -19,9 +18,8 @@ struct DesktopState {
 impl Default for DesktopState {
     fn default() -> Self {
         Self {
-            _github_session_ok: Mutex::new(false),
-            _cloudflare_session_ok: Mutex::new(false),
             builder_session_token: Mutex::new(None),
+            builder_port: Mutex::new(None),
             pending_branch: Mutex::new(None),
             last_decision: Mutex::new(None),
         }
@@ -41,6 +39,17 @@ fn atlas_snapshot(pack: String) -> serde_json::Value {
             { "id": "pure-scroll", "name": "Pure Scroll", "plain_label": "Safety & AI hygiene", "passed": true },
             { "id": "zero-fog", "name": "Zero Fog", "plain_label": "Coverage completeness", "passed": false },
             { "id": "pantheon-sync", "name": "Pantheon Sync", "plain_label": "MCP & Web quality", "passed": false }
+        ],
+        "coverage_cells": [
+            { "category": "funding", "region": "metro-central", "count": 1, "band": "seeded" },
+            { "category": "programs", "region": "metro-north", "count": 2, "band": "seeded" },
+            { "category": "communities-and-spaces", "region": "metro-central", "count": 1, "band": "seeded" },
+            { "category": "communities-and-spaces", "region": "metro-north", "count": 1, "band": "seeded" },
+            { "category": "service-providers", "region": "statewide", "count": 1, "band": "seeded" }
+        ],
+        "micro_bounties": [
+            { "id": "gap-funding-metro-north", "title": "Add 1 Funding listing in North Metro", "estimated_seconds": 60 },
+            { "id": "gap-programs-statewide", "title": "Add 1 Programs listing in Statewide", "estimated_seconds": 60 }
         ]
     })
 }
@@ -65,18 +74,29 @@ fn cloudflare_auth_status() -> cloudflare::CloudflareAuthStatus {
 
 #[tauri::command]
 fn start_builder_mcp(state: State<'_, DesktopState>) -> Result<builder_mcp::BuilderMcpStatus, String> {
-    let mut guard = state
+    let mut token_guard = state
         .builder_session_token
         .lock()
         .map_err(|_| "State mutex poisoned".to_string())?;
-    if guard.is_none() {
-        *guard = Some(builder_mcp::mint_loopback_session_token()?);
+    let mut port_guard = state
+        .builder_port
+        .lock()
+        .map_err(|_| "State mutex poisoned".to_string())?;
+
+    if token_guard.is_none() {
+        let token = builder_mcp::mint_loopback_session_token()?;
+        let port = builder_mcp::spawn_loopback_health_server(token.clone())?;
+        *token_guard = Some(token);
+        *port_guard = Some(port);
     }
+
     Ok(builder_mcp::BuilderMcpStatus {
         bind_host: "127.0.0.1",
+        port: port_guard.unwrap_or(0),
         auth_required: true,
+        running: port_guard.unwrap_or(0) > 0,
         transport: "streamable-http-loopback",
-        token_initialized: guard.is_some(),
+        token_initialized: token_guard.is_some(),
     })
 }
 
@@ -98,27 +118,6 @@ fn client_manifest_summary(directory_name: String) -> serde_json::Value {
         ],
         "skill_path": ".agents/skills/resourzeus/SKILL.md"
     })
-}
-
-#[tauri::command]
-fn open_approve_window(
-    app: AppHandle,
-    state: State<'_, DesktopState>,
-    branch: String,
-) -> Result<(), String> {
-    github::validate_feature_branch(&branch)?;
-    {
-        let mut b = state
-            .pending_branch
-            .lock()
-            .map_err(|_| "State mutex poisoned".to_string())?;
-        *b = Some(branch);
-    }
-    if let Some(win) = app.get_webview_window("approve") {
-        win.show().map_err(|e| e.to_string())?;
-        win.set_focus().map_err(|e| e.to_string())?;
-    }
-    Ok(())
 }
 
 #[tauri::command]
@@ -144,11 +143,43 @@ fn store_keyring_secret(slot: String, secret_value: String) -> Result<bool, Stri
 }
 
 #[tauri::command]
+fn open_approve_window(
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+    branch: String,
+) -> Result<(), String> {
+    github::validate_feature_branch(&branch)?;
+    {
+        let mut b = state
+            .pending_branch
+            .lock()
+            .map_err(|_| "State mutex poisoned".to_string())?;
+        *b = Some(branch);
+    }
+    if let Some(win) = app.get_webview_window("approve") {
+        win.show().map_err(|e| e.to_string())?;
+        win.set_focus().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn submit_approve_decision(
+    window: tauri::WebviewWindow,
     app: AppHandle,
     state: State<'_, DesktopState>,
     approved: bool,
 ) -> Result<serde_json::Value, String> {
+    if window.label() != "approve" {
+        return Err("submit_approve_decision may only be called from the isolated approve window".into());
+    }
+    let branch = {
+        let mut guard = state
+            .pending_branch
+            .lock()
+            .map_err(|_| "State mutex poisoned".to_string())?;
+        guard.take()
+    };
     {
         let mut decision = state
             .last_decision
@@ -159,7 +190,11 @@ fn submit_approve_decision(
     if let Some(win) = app.get_webview_window("approve") {
         let _ = win.hide();
     }
-    Ok(serde_json::json!({ "ok": approved }))
+    Ok(serde_json::json!({
+        "ok": approved,
+        "branch": branch,
+        "status": if approved { "approved-preview-ready" } else { "cancelled" }
+    }))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -167,6 +202,16 @@ pub fn run() {
     tauri::Builder::default()
         .manage(DesktopState::default())
         .plugin(tauri_plugin_opener::init())
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "approve" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                } else if window.label() == "main" {
+                    window.app_handle().exit(0);
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             atlas_snapshot,
             github_auth_status,
