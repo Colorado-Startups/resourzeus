@@ -223,6 +223,9 @@ export async function handleBuilderRpc(
       jsonrpc: "2.0",
       id,
       result: {
+        resultType: "complete",
+        ttlMs: 60_000,
+        cacheScope: "private",
         supportedVersions: BUILDER_PROTOCOL_VERSIONS,
         capabilities: { tools: { listChanged: false } },
         _meta: {

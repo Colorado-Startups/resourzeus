@@ -239,16 +239,18 @@ export function renderClientEntries(options: BundleGenerationOptions): ZipEntryI
           path: "clients/copilot-m365/mcp-plugin.json",
           content: JSON.stringify(
             {
-              $schema: "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.2/schema.json",
-              schema_version: "v2.2",
+              $schema: "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
+              schema_version: "v2.4",
               name_for_human: options.directoryName,
               description_for_human: `Search verified resources from ${options.directoryName}.`,
-              namespace: serverKey.replace(/[^a-z0-9_]/g, "_"),
+              namespace: serverKey,
+              functions: [],
               runtimes: [
                 {
                   type: "RemoteMCPServer",
+                  auth: { type: "None" },
                   spec: { url: cleanUrl },
-                  run_for_functions: ["search_resources", "guided_path", "by_category", "by_region", "resource_details", "directory_coverage"],
+                  run_for_functions: ["*"],
                 },
               ],
             },

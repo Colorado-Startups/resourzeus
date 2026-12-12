@@ -88,12 +88,16 @@ describe("packages/mcp-builder", () => {
       assert.equal((okProp?.result as { isError: boolean }).isError, false);
       assert.ok(fs.existsSync(path.join(tmp, "data", "resources", "support", "front-range-founders.yaml")));
 
-      // server/discover returns supportedVersions + _meta serverInfo
+      // server/discover returns DiscoverResult fields + supportedVersions + _meta serverInfo
       const discRes = await handleBuilderRpc({ jsonrpc: "2.0", id: 31, method: "server/discover" }, tmp);
       const discPayload = discRes?.result as {
+        resultType: string;
+        cacheScope: string;
         supportedVersions: string[];
         _meta: Record<string, { name: string }>;
       };
+      assert.equal(discPayload.resultType, "complete");
+      assert.equal(discPayload.cacheScope, "private");
       assert.ok(discPayload.supportedVersions.includes("2026-07-28"));
       assert.equal(discPayload._meta["io.modelcontextprotocol/serverInfo"]?.name, "resourzeus-builder");
 

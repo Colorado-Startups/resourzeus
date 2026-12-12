@@ -385,6 +385,9 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
         jsonrpc: "2.0",
         id,
         result: {
+          resultType: "complete",
+          ttlMs: 300_000,
+          cacheScope: "public",
           supportedVersions: SUPPORTED_MCP_VERSIONS,
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           _meta: {

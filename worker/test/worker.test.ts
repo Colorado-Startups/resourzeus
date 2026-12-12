@@ -89,8 +89,11 @@ describe("worker/src/mcp & index", () => {
       assert.match(discRes.headers.get("access-control-allow-headers") ?? "", /Mcp-Method/);
       assert.match(discRes.headers.get("access-control-allow-headers") ?? "", /Mcp-Name/);
       const discBody = (await discRes.json()) as {
-        result: { supportedVersions: string[]; _meta: Record<string, { name: string }> };
+        result: { resultType: string; cacheScope: string; ttlMs: number; supportedVersions: string[]; _meta: Record<string, { name: string }> };
       };
+      assert.equal(discBody.result.resultType, "complete");
+      assert.equal(discBody.result.cacheScope, "public");
+      assert.equal(discBody.result.ttlMs, 300_000);
       assert.ok(discBody.result.supportedVersions.includes("2026-07-28"));
       assert.equal(discBody.result._meta["io.modelcontextprotocol/serverInfo"]?.name, "resourzeus");
 

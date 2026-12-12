@@ -17,7 +17,17 @@ describe("packages/mcp-bundle", () => {
     assert.equal(zipBytes[3], 0x04);
     assert.ok(entries.some((e) => e.path === ".agents/skills/resourzeus/SKILL.md"));
     assert.ok(entries.some((e) => e.path === "clients/copilot-m365/declarative-agent.json"));
-    assert.ok(entries.some((e) => e.path === "clients/copilot-m365/mcp-plugin.json"));
+    const m365Plugin = entries.find((e) => e.path === "clients/copilot-m365/mcp-plugin.json");
+    assert.ok(m365Plugin);
+    const parsedM365 = JSON.parse(String(m365Plugin.content)) as {
+      schema_version: string;
+      namespace: string;
+      runtimes: Array<{ type: string; auth?: { type: string } }>;
+    };
+    assert.equal(parsedM365.schema_version, "v2.4");
+    assert.match(parsedM365.namespace, /^[A-Za-z0-9-]+$/);
+    assert.equal(parsedM365.runtimes[0]?.type, "RemoteMCPServer");
+    assert.equal(parsedM365.runtimes[0]?.auth?.type, "None");
     assert.ok(entries.some((e) => e.path === "clients/antigravity/mcp_config.json"));
   });
 
