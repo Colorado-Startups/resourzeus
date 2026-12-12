@@ -28,29 +28,44 @@ impl Default for DesktopState {
 
 #[tauri::command]
 fn atlas_snapshot(pack: String) -> serde_json::Value {
-    let seeded: &[(&str, &str, u32)] = match pack.as_str() {
-        "investors" => &[
-            ("funding", "metro-central", 2),
-            ("funding", "metro-north", 1),
-            ("programs", "metro-central", 1),
-            ("communities-and-spaces", "statewide", 1),
-        ],
-        "sponsors" => &[
-            ("communities-and-spaces", "metro-central", 2),
-            ("communities-and-spaces", "metro-north", 1),
-            ("service-providers", "metro-central", 1),
-            ("programs", "statewide", 1),
-        ],
-        _ => &[
-            ("funding", "metro-central", 1),
-            ("programs", "metro-north", 2),
-            ("communities-and-spaces", "metro-central", 1),
-            ("communities-and-spaces", "metro-north", 1),
-            ("service-providers", "statewide", 1),
-        ],
+    let (categories, regions, seeded): (&[&str], &[&str], &[(&str, &str, u32)]) = match pack.as_str() {
+        "investors" => (
+            &["pre-seed-angels", "seed-funds", "growth-equity", "grants-non-dilutive"],
+            &["front-range", "statewide"],
+            &[
+                ("pre-seed-angels", "front-range", 2),
+                ("seed-funds", "front-range", 1),
+                ("growth-equity", "front-range", 1),
+                ("grants-non-dilutive", "statewide", 1),
+            ],
+        ),
+        "sponsors" => (
+            &["venues-and-hosting", "food-and-hospitality", "cloud-and-tooling", "advisory-sponsors"],
+            &["local", "statewide"],
+            &[
+                ("venues-and-hosting", "local", 2),
+                ("food-and-hospitality", "local", 1),
+                ("cloud-and-tooling", "statewide", 1),
+                ("advisory-sponsors", "local", 1),
+            ],
+        ),
+        "custom" => (
+            &["guides", "tools", "communities"],
+            &["statewide"],
+            &[("guides", "statewide", 1)],
+        ),
+        _ => (
+            &["funding", "programs", "communities-and-spaces", "service-providers"],
+            &["metro-central", "metro-north", "statewide"],
+            &[
+                ("funding", "metro-central", 1),
+                ("programs", "metro-north", 2),
+                ("communities-and-spaces", "metro-central", 1),
+                ("communities-and-spaces", "metro-north", 1),
+                ("service-providers", "statewide", 1),
+            ],
+        ),
     };
-    let categories = ["funding", "programs", "communities-and-spaces", "service-providers"];
-    let regions = ["metro-central", "metro-north", "statewide"];
     let mut cells = Vec::with_capacity(categories.len() * regions.len());
     let mut bounties = Vec::new();
     let mut covered = 0usize;
@@ -58,7 +73,7 @@ fn atlas_snapshot(pack: String) -> serde_json::Value {
         for region in regions {
             let count = seeded
                 .iter()
-                .find(|(c, r, _)| *c == category && *r == region)
+                .find(|(c, r, _)| c == category && r == region)
                 .map(|(_, _, n)| *n)
                 .unwrap_or(0);
             if count > 0 {
@@ -275,4 +290,27 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Resourzeus Desktop");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn atlas_snapshot_emits_pack_specific_cells_and_bounties() {
+        for (pack, expected_total, expected_cat) in [
+            ("startups", 12usize, "funding"),
+            ("investors", 8usize, "pre-seed-angels"),
+            ("sponsors", 8usize, "venues-and-hosting"),
+            ("custom", 3usize, "guides"),
+        ] {
+            let snap = atlas_snapshot(pack.to_string());
+            let cells = snap["coverage_cells"].as_array().expect("cells array");
+            assert_eq!(cells.len(), expected_total, "pack {pack} total cells");
+            assert_eq!(snap["total_cells"].as_u64(), Some(expected_total as u64));
+            assert!(cells.iter().any(|c| c["category"] == expected_cat));
+            assert!(cells.iter().any(|c| c["count"] == 0 && c["band"] == "uncharted"));
+            assert!(!snap["micro_bounties"].as_array().expect("bounties").is_empty());
+        }
+    }
 }

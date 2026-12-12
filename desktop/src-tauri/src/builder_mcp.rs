@@ -47,7 +47,11 @@ pub fn spawn_loopback_health_server(token: String) -> Result<u16, String> {
             let mut buf = [0u8; 2048];
             let n = s.read(&mut buf).unwrap_or(0);
             let req = String::from_utf8_lossy(&buf[..n]);
-            let head = req.split("\r\n\r\n").next().unwrap_or_else(|| req.split("\n\n").next().unwrap_or(&req));
+            let head = req
+                .split_once("\r\n\r\n")
+                .or_else(|| req.split_once("\n\n"))
+                .map(|(h, _)| h)
+                .unwrap_or(&req);
             let authed = head.lines().skip(1).any(|line| {
                 let Some((name, value)) = line.split_once(':') else {
                     return false;
@@ -86,15 +90,18 @@ mod tests {
     use super::*;
     use std::net::TcpStream;
 
-    fn send_http(port: u16, auth_header: Option<&str>) -> String {
+    fn send_raw(port: u16, raw: &str) -> String {
         let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("connect loopback");
         stream.set_read_timeout(Some(Duration::from_secs(2))).expect("timeout");
-        let auth_line = auth_header.map(|h| format!("Authorization: {h}\r\n")).unwrap_or_default();
-        let req = format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\n{auth_line}\r\n");
-        stream.write_all(req.as_bytes()).expect("write");
+        stream.write_all(raw.as_bytes()).expect("write");
         let mut resp = String::new();
         let _ = stream.read_to_string(&mut resp);
         resp
+    }
+
+    fn send_http(port: u16, auth_header: Option<&str>) -> String {
+        let auth_line = auth_header.map(|h| format!("Authorization: {h}\r\n")).unwrap_or_default();
+        send_raw(port, &format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\n{auth_line}\r\n"))
     }
 
     #[test]
@@ -109,11 +116,39 @@ mod tests {
         let missing = send_http(port, None);
         assert!(missing.starts_with("HTTP/1.1 401 Unauthorized"), "got: {missing}");
 
-        let wrong_case = format!("Bearer {}", a.to_ascii_lowercase());
-        if wrong_case != format!("Bearer {a}") {
-            let flipped = send_http(port, Some(&wrong_case));
-            assert!(flipped.starts_with("HTTP/1.1 401 Unauthorized"), "got: {flipped}");
-        }
+        let flipped_token: String = a
+            .chars()
+            .map(|c| {
+                if c.is_ascii_lowercase() {
+                    c.to_ascii_uppercase()
+                } else if c.is_ascii_uppercase() {
+                    c.to_ascii_lowercase()
+                } else {
+                    c
+                }
+            })
+            .collect();
+        assert_ne!(flipped_token, a, "Base64URL token must contain invertable ASCII letters");
+        let flipped = send_http(port, Some(&format!("Bearer {flipped_token}")));
+        assert!(flipped.starts_with("HTTP/1.1 401 Unauthorized"), "got: {flipped}");
+
+        let crlf_body = send_raw(
+            port,
+            &format!("POST /health HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\nAuthorization: Bearer {a}\r\n"),
+        );
+        assert!(crlf_body.starts_with("HTTP/1.1 401 Unauthorized"), "got: {crlf_body}");
+
+        let lf_body = send_raw(
+            port,
+            &format!("POST /health HTTP/1.1\nHost: 127.0.0.1\n\nAuthorization: Bearer {a}\n"),
+        );
+        assert!(lf_body.starts_with("HTTP/1.1 401 Unauthorized"), "got: {lf_body}");
+
+        let lowercase_scheme = send_raw(
+            port,
+            &format!("GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nauthorization: bearer {a}\r\n\r\n"),
+        );
+        assert!(lowercase_scheme.starts_with("HTTP/1.1 200 OK"), "got: {lowercase_scheme}");
 
         let valid = send_http(port, Some(&format!("Bearer {a}")));
         assert!(valid.starts_with("HTTP/1.1 200 OK"), "got: {valid}");
