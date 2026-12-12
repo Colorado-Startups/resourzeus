@@ -35,6 +35,9 @@ async function fetchJsonAsset<T>(env: WorkerEnv, origin: string, assetPath: stri
 export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === "/favicon.ico" && (request.method === "GET" || request.method === "HEAD")) {
+      return new Response(null, { status: 204 });
+    }
     if (url.pathname === "/mcp" || url.pathname === "/mcp/") {
       return handlePublicMcpHttp(request, {
         getResources: () => fetchJsonAsset<DirectoryAssetBundle>(env, url.origin, "/resources.json"),

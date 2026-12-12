@@ -305,6 +305,8 @@ function renderStaticHtml(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="${esc(config.name)} verified directory and keyless Streamable HTTP MCP hub built with Resourzeus.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <title>${esc(config.name)} | Resourzeus Atlas</title>
 <link rel="stylesheet" href="/styles.css">
 </head>
@@ -569,6 +571,11 @@ export function buildDirectory(options: {
     fs.writeFileSync(path.join(pubDir, "resources-ai.md"), aiMd, "utf8");
     fs.writeFileSync(path.join(pubDir, "styles.css"), `${renderStaticCss()}\n`, "utf8");
     fs.writeFileSync(path.join(pubDir, "app.js"), renderStaticAppJs(), "utf8");
+    fs.writeFileSync(
+      path.join(pubDir, "favicon.svg"),
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#001970"/><path d="M9 9h9.5c3.2 0 5.5 1.9 5.5 5 0 2.3-1.2 4-3.3 4.7L24 23h-4.4l-2.9-3.9H13V23H9V9zm4 3.4v3.8h5c1.3 0 2.1-.7 2.1-1.9 0-1.2-.8-1.9-2.1-1.9h-5z" fill="#FFD100"/></svg>\n',
+      "utf8",
+    );
     fs.writeFileSync(path.join(pubDir, "index.html"), renderStaticHtml(bundle, categoriesOut, atlas, config), "utf8");
     fs.writeFileSync(
       path.join(pubDir, "_headers"),

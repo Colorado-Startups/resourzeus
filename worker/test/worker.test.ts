@@ -214,6 +214,14 @@ describe("worker/src/mcp & index", () => {
       assert.equal(staticRes.status, 200);
       assert.match(staticRes.headers.get("content-security-policy") ?? "", /default-src 'self'/);
       assert.equal(staticRes.headers.get("x-content-type-options"), "nosniff");
+      const htmlText = await staticRes.text();
+      assert.match(htmlText, /name="description"/);
+      assert.match(htmlText, /href="\/favicon\.svg"/);
+
+      const favSvg = await worker.fetch(new Request("https://demo.example/favicon.svg"), env);
+      assert.equal(favSvg.status, 200);
+      const favIco = await worker.fetch(new Request("https://demo.example/favicon.ico"), env);
+      assert.equal(favIco.status, 204);
 
       // Scheduled heartbeat makes exactly 1 ASSETS subrequest
       const before = getFetchCount();
