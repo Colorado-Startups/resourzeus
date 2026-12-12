@@ -55,9 +55,13 @@ export function canonicalDomain(url: string): string {
 export function canonicalUrl(url: string): string {
   try {
     const parsed = new URL(url);
+    const protocol = parsed.protocol.toLowerCase();
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const defaultPort = protocol === "https:" ? "443" : protocol === "http:" ? "80" : "";
+    const port = parsed.port && parsed.port !== defaultPort ? `:${parsed.port}` : "";
     const pathname = parsed.pathname.replace(/\/+$/, "") || "/";
-    return `${parsed.protocol.toLowerCase()}//${host}${pathname}${parsed.search}`;
+    const hash = parsed.hash && parsed.hash !== "#" ? parsed.hash : "";
+    return `${protocol}//${host}${port}${pathname}${parsed.search}${hash}`;
   } catch {
     return "";
   }

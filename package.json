@@ -8,11 +8,20 @@
     "node": ">=24"
   },
   "bin": {
-    "resourzeus": "./packages/core/cli.ts"
+    "resourzeus": "./bin/resourzeus.mjs"
   },
+  "files": [
+    "bin",
+    "dist-bin",
+    "packages/core/packs",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
   "scripts": {
-    "test": "node --test packages/core/test/*.test.ts",
+    "test": "node --test packages/*/test/*.test.ts worker/test/*.test.ts",
     "typecheck": "tsc --noEmit",
+    "prepack": "tsc --noEmit false --outDir dist-bin",
     "check": "node packages/core/cli.ts check",
     "check:self-test": "node packages/core/cli.ts check --self-test",
     "build": "node packages/core/cli.ts build"

@@ -1,0 +1,76 @@
+{
+  "schema": "colorado-startups.resources.taxonomy/v1",
+  "topic": "startups",
+  "categories": {
+    "funding": {
+      "label": "Funding",
+      "summary": "Investors, funds, grants, lenders and capital programs.",
+      "match": {
+        "types": ["investor"],
+        "substages": ["investors"],
+        "tags": ["venture-capital", "seed", "grant"],
+        "keywords": ["venture capital", "angel", "grant"]
+      }
+    },
+    "programs": {
+      "label": "Programs",
+      "summary": "Accelerators, incubators and structured founder programs.",
+      "match": {
+        "types": ["accelerator", "incubator"],
+        "substages": ["programs"],
+        "tags": ["accelerator", "incubator"],
+        "keywords": ["accelerator", "incubator"]
+      }
+    },
+    "communities-and-spaces": {
+      "label": "Communities and spaces",
+      "summary": "Founder communities, meetups and coworking spaces.",
+      "match": {
+        "types": ["community", "coworking"],
+        "substages": ["organizations"],
+        "tags": ["community", "coworking", "meetup"],
+        "keywords": ["coworking", "meetup", "community"]
+      }
+    },
+    "service-providers": {
+      "label": "Service providers",
+      "summary": "Legal, finance, technical and operating partners.",
+      "match": {
+        "types": ["service-provider"],
+        "substages": ["services"],
+        "tags": ["legal", "accounting"],
+        "keywords": ["law firm", "accounting"]
+      }
+    }
+  },
+  "category_priority": ["funding", "programs", "communities-and-spaces", "service-providers"],
+  "category_order": ["funding", "programs", "communities-and-spaces", "service-providers"],
+  "stages": {
+    "idea": {
+      "label": "Idea",
+      "substages": { "validate": "Validate", "learn": "Learn" }
+    },
+    "launch": {
+      "label": "Launch",
+      "substages": { "programs": "Programs", "services": "Services", "organizations": "Organizations" }
+    },
+    "growth": {
+      "label": "Growth",
+      "substages": { "investors": "Investors", "scale": "Scale" }
+    },
+    "support": {
+      "label": "Support",
+      "substages": { "organizations": "Organizations" }
+    }
+  },
+  "regions": {
+    "metro-north": { "label": "North Metro", "cities": ["Boulder", "Fort Collins"], "corridor": "north" },
+    "metro-central": { "label": "Central Metro", "cities": ["Denver", "Aurora"], "corridor": "central" },
+    "statewide": { "label": "Statewide", "cities": ["statewide"], "corridor": "statewide" }
+  },
+  "corridors": {
+    "north": { "label": "North Corridor", "geography": "Northern metro cities" },
+    "central": { "label": "Central Corridor", "geography": "Central metro" },
+    "statewide": { "label": "Statewide", "geography": "Statewide or online" }
+  }
+}

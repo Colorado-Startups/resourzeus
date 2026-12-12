@@ -1,0 +1,11 @@
+sources:
+  - id: colorado-oedit
+    name: Colorado OEDIT Innovation Directory
+    url: https://oedit.colorado.gov/programs-and-funding
+    discovery: page
+    kind: public-directory
+  - id: colorado-sbdc
+    name: Colorado SBDC TechSource
+    url: https://coloradosbdc.org/
+    discovery: page
+    kind: public-directory

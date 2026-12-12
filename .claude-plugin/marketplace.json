@@ -1,0 +1,17 @@
+{
+  "name": "colorado-startups-resourzeus",
+  "owner": {
+    "name": "Colorado Startups",
+    "url": "https://coloradostartups.org"
+  },
+  "metadata": {
+    "description": "Official Resourzeus marketplace plugins for connecting Claude, Gemini, Antigravity, Copilot, OpenCode, Devin, Zed, Goose, and open-weight AI workflows to verified resource directories."
+  },
+  "plugins": [
+    {
+      "name": "resourzeus",
+      "source": "./plugins/resourzeus",
+      "description": "Connect to live Resourzeus directories and Atlas Mastery curation tools."
+    }
+  ]
+}

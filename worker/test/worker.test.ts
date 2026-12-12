@@ -1,0 +1,139 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import worker, { type WorkerEnv } from "../src/index.ts";
+import { PUBLIC_MCP_TOOLS } from "../src/mcp.ts";
+import { buildDirectory } from "../../packages/core/bundle.ts";
+import { main as cliMain } from "../../packages/core/cli.ts";
+
+function createTestEnv(pubDir: string): { env: WorkerEnv; getFetchCount: () => number } {
+  let fetchCount = 0;
+  const env: WorkerEnv = {
+    ASSETS: {
+      async fetch(input: Request | string | URL): Promise<Response> {
+        fetchCount += 1;
+        const url = input instanceof Request ? new URL(input.url) : new URL(String(input), "https://demo.example");
+        const clean = url.pathname === "/" ? "/index.html" : url.pathname;
+        const target = path.join(pubDir, clean.replace(/^\/+/, ""));
+        if (!fs.existsSync(target) || fs.statSync(target).isDirectory()) {
+          return new Response("Not found", { status: 404 });
+        }
+        const ext = path.extname(target);
+        const type = ext === ".json" ? "application/json" : ext === ".html" ? "text/html" : "text/plain";
+        return new Response(fs.readFileSync(target, "utf8"), { status: 200, headers: { "content-type": type } });
+      },
+    },
+  };
+  return { env, getFetchCount: () => fetchCount };
+}
+
+describe("worker/src/mcp & index", () => {
+  it("negotiates MCP versions, sets telemetry headers, and executes all 6 tools plus founder_path alias", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "resourzeus-worker-"));
+    try {
+      await cliMain(["init", "--pack", "startups", "--dir", tmp, "--name", "Worker Demo"]);
+      const buildRes = buildDirectory({ root: tmp, write: true });
+      assert.equal(buildRes.exitCode, 0);
+      const { env, getFetchCount } = createTestEnv(path.join(tmp, "dist", "public"));
+
+      // Negotiate 2026-07-28 and 2024-11-05
+      for (const version of ["2026-07-28", "2024-11-05"]) {
+        const initRes = await worker.fetch(
+          new Request("https://demo.example/mcp", {
+            method: "POST",
+            headers: { "content-type": "application/json", "mcp-protocol-version": version },
+            body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: version } }),
+          }),
+          env,
+        );
+        assert.equal(initRes.status, 200);
+        assert.equal(initRes.headers.get("mcp-protocol-version"), version);
+        assert.equal(initRes.headers.get("mcp-method"), "initialize");
+        const payload = (await initRes.json()) as { result: { protocolVersion: string } };
+        assert.equal(payload.result.protocolVersion, version);
+      }
+
+      // Check 6 read-only tools + annotations
+      const listRes = await worker.fetch(
+        new Request("https://demo.example/mcp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+        }),
+        env,
+      );
+      const listBody = (await listRes.json()) as { result: { tools: typeof PUBLIC_MCP_TOOLS } };
+      assert.equal(listBody.result.tools.length, 6);
+      for (const t of listBody.result.tools) {
+        assert.equal(t.annotations.readOnlyHint, true);
+        assert.equal(t.annotations.destructiveHint, false);
+      }
+
+      // Call search_resources, founder_path alias, and directory_coverage
+      const calls: Array<{ name: string; args: Record<string, unknown> }> = [
+        { name: "search_resources", args: { query: "Starter" } },
+        { name: "founder_path", args: { stage: "support" } },
+        { name: "by_category", args: { category: "communities-and-spaces" } },
+        { name: "by_region", args: { region: "statewide" } },
+        { name: "resource_details", args: { id: "starter-hub" } },
+        { name: "directory_coverage", args: { include_bounties: true } },
+      ];
+      for (const c of calls) {
+        const res = await worker.fetch(
+          new Request("https://demo.example/mcp", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              jsonrpc: "2.0",
+              id: c.name,
+              method: "tools/call",
+              params: { name: c.name, arguments: c.args },
+            }),
+          }),
+          env,
+        );
+        assert.equal(res.status, 200);
+        assert.equal(res.headers.get("mcp-method"), "tools/call");
+        assert.equal(res.headers.get("mcp-name"), c.name);
+        const body = (await res.json()) as { result: { isError: boolean } };
+        assert.equal(body.result.isError, false);
+      }
+
+      // Invalid tool returns structured isError
+      const errRes = await worker.fetch(
+        new Request("https://demo.example/mcp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 99,
+            method: "tools/call",
+            params: { name: "nonexistent_tool", arguments: {} },
+          }),
+        }),
+        env,
+      );
+      const errBody = (await errRes.json()) as { result: { isError: boolean } };
+      assert.equal(errBody.result.isError, true);
+
+      // GET returns server metadata (200) or 405 if requesting SSE stream
+      const getInfo = await worker.fetch(new Request("https://demo.example/mcp", { method: "GET" }), env);
+      assert.equal(getInfo.status, 200);
+      assert.equal(getInfo.headers.get("access-control-allow-origin"), "*");
+      const getSse = await worker.fetch(
+        new Request("https://demo.example/mcp", { method: "GET", headers: { accept: "text/event-stream" } }),
+        env,
+      );
+      assert.equal(getSse.status, 405);
+
+      // Scheduled heartbeat makes exactly 1 ASSETS subrequest
+      const before = getFetchCount();
+      await worker.scheduled({}, env);
+      assert.equal(getFetchCount() - before, 1);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});

@@ -1,0 +1,14 @@
+id: colorado-startups-community
+name: Colorado Startups Community
+url: https://coloradostartups.org/
+stage: support
+substage: organizations
+city: Denver
+type: community
+description: Statewide founder network, events hub, and open resource initiative connecting builders across Colorado.
+tags:
+  - community
+  - meetup
+source: https://coloradostartups.org/
+status: active
+last_checked: "2026-12-12"

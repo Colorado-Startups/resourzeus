@@ -10,7 +10,7 @@
     "food-and-hospitality": {
       "label": "Food & Hospitality",
       "summary": "Catering, coffee and reception sponsors for gatherings.",
-      "match": { "types": ["service-provider"], "substages": ["hospitality"], "tags": ["food", "catering"], "keywords": ["catering", "coffee"] }
+      "match": { "substages": ["hospitality"], "tags": ["food", "catering"], "keywords": ["catering", "coffee"] }
     },
     "cloud-and-tooling": {
       "label": "Cloud & Dev Tooling",

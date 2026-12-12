@@ -1,0 +1,14 @@
+id: innosphere-ventures
+name: Innosphere Ventures
+url: https://innosphereventures.org/
+stage: launch
+substage: programs
+city: Fort Collins
+type: incubator
+description: Science and technology incubator and seed commercialization fund supporting high-growth startups across Northern Colorado.
+tags:
+  - incubator
+  - deep-tech
+source: https://innosphereventures.org/
+status: active
+last_checked: "2026-12-12"

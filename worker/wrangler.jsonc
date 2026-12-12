@@ -1,0 +1,13 @@
+{
+  "name": "resourzeus-demo",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "../dist/public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/mcp"]
+  },
+  "triggers": {
+    "crons": ["0 7 * * 0"]
+  }
+}

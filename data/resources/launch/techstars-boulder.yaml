@@ -1,0 +1,14 @@
+id: techstars-boulder
+name: Techstars Boulder
+url: https://www.techstars.com/accelerators/boulder
+stage: launch
+substage: programs
+city: Boulder
+type: accelerator
+description: Mentorship-driven startup accelerator program helping early-stage technology founders scale from Boulder.
+tags:
+  - accelerator
+  - seed
+source: https://www.techstars.com/accelerators/boulder
+status: active
+last_checked: "2026-12-12"

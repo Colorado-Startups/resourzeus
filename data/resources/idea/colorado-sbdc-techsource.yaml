@@ -1,0 +1,14 @@
+id: colorado-sbdc-techsource
+name: Colorado SBDC TechSource
+url: https://coloradosbdc.org/
+stage: idea
+substage: validate
+city: statewide
+type: service-provider
+description: No-cost technical consulting, SBIR commercialization advising, and market validation for Colorado technology businesses.
+tags:
+  - advisory
+  - legal
+source: https://coloradosbdc.org/
+status: active
+last_checked: "2026-12-12"

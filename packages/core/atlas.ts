@@ -84,14 +84,16 @@ export function generateMicroBounties(
   const bounties: MicroBounty[] = [];
 
   // 1. Stale or failing links (60s verification task)
-  const linkIssues = new Set(
+  const linkIssuesById = new Map(
     (linkHealth?.results ?? [])
       .filter((r) => r.state === "dead" || r.state === "redirected" || r.state === "unreachable")
-      .map((r) => r.id),
+      .map((r) => [r.id, canonicalUrl(r.url) || r.url]),
   );
   for (const item of resources) {
     if (bounties.length >= limit) break;
-    if (item.status === "active" && (linkIssues.has(item.id) || daysBetween(item.last_checked, nowDate) > 30)) {
+    const issueUrl = linkIssuesById.get(item.id);
+    const matchesRecordedUrl = Boolean(issueUrl && issueUrl === (canonicalUrl(item.url) || item.url));
+    if (item.status === "active" && (matchesRecordedUrl || daysBetween(item.last_checked, nowDate) > 30)) {
       bounties.push({
         id: `verify-${item.id}`,
         kind: "verify_stale_links",
@@ -188,11 +190,17 @@ export function evaluateShields(params: {
     if (next === 2) urlDupes += 1;
   }
 
-  // 2. Live Beacon: >= 98% active links fresh (<=30d) and not dead in linkHealth
-  const deadIds = new Set(
-    (params.linkHealth?.results ?? []).filter((r) => r.state === "dead").map((r) => r.id),
+  // 2. Live Beacon: >= 98% active links fresh (<=30d) and not dead in matching linkHealth URL
+  const deadById = new Map(
+    (params.linkHealth?.results ?? [])
+      .filter((r) => r.state === "dead")
+      .map((r) => [r.id, canonicalUrl(r.url) || r.url]),
   );
-  const freshActive = active.filter((r) => !deadIds.has(r.id) && daysBetween(r.last_checked, nowDate) <= 30).length;
+  const freshActive = active.filter((r) => {
+    const deadUrl = deadById.get(r.id);
+    if (deadUrl && deadUrl === (canonicalUrl(r.url) || r.url)) return false;
+    return daysBetween(r.last_checked, nowDate) <= 30;
+  }).length;
   const freshRatio = active.length > 0 ? freshActive / active.length : 1;
 
   // 4. Zero Fog: >= 80% of category x region cells covered (or 100%)
@@ -231,8 +239,10 @@ export function evaluateShields(params: {
       id: "pantheon-sync",
       name: "Pantheon Sync",
       plain_label: "MCP & Web quality",
-      passed: Boolean(params.mcpLive ?? active.length > 0),
-      summary: "Static Assets + /mcp bundle built (<= 15 KB JS, strict CSP)",
+      passed: Boolean(params.mcpLive),
+      summary: params.mcpLive
+        ? "Static Assets + /mcp verified live (<= 15 KB JS, strict CSP)"
+        : "Static bundle built (<= 15 KB JS); verify live /mcp probe to light this shield",
     },
   ];
 }
@@ -240,7 +250,7 @@ export function evaluateShields(params: {
 export function buildAtlasReport(
   resources: readonly EnrichedResource[],
   taxonomy: TaxonomyDoc,
-  options: { safetyClean?: boolean; linkHealth?: LinkHealthReport | null; nowDate?: Date } = {},
+  options: { safetyClean?: boolean; mcpLive?: boolean; linkHealth?: LinkHealthReport | null; nowDate?: Date } = {},
 ): AtlasReport {
   const nowDate = options.nowDate ?? new Date();
   const grid = computeCoverageGrid(resources, taxonomy);
@@ -275,6 +285,7 @@ export function buildAtlasReport(
       resources,
       grid,
       safetyClean: options.safetyClean ?? true,
+      mcpLive: options.mcpLive,
       linkHealth: options.linkHealth,
       nowDate,
     }),
