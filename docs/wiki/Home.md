@@ -15,7 +15,7 @@ flowchart LR
 | Buyer Monthly Edge Cost | `$0` (Static Assets + Free `/mcp` + GitHub Actions) | Designed |
 | Desktop Platforms | Free Linux `.AppImage` / `.deb` (`Tauri 2` OSS) | In build |
 
-- [Architecture](Architecture)
-- [Atlas Mastery Gamification](Atlas-Mastery)
-- [Dual MCP Verification](MCP-Verification)
+- [Architecture](Architecture.md)
+- [Atlas Mastery Gamification](Atlas-Mastery.md)
+- [Dual MCP Verification](MCP-Verification.md)
 - [Project Board #41](https://github.com/orgs/Colorado-Startups/projects/41)
