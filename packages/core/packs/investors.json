@@ -1,0 +1,58 @@
+{
+  "schema": "colorado-startups.resources.taxonomy/v1",
+  "topic": "investors",
+  "categories": {
+    "pre-seed-angels": {
+      "label": "Pre-seed & Angels",
+      "summary": "Angel syndicates, micro-VCs and first-check funds.",
+      "match": {
+        "types": ["investor"],
+        "substages": ["pre-seed"],
+        "tags": ["angel", "pre-seed"],
+        "keywords": ["angel", "pre-seed", "micro"]
+      }
+    },
+    "seed-funds": {
+      "label": "Seed Funds",
+      "summary": "Institutional seed and early-stage venture funds.",
+      "match": {
+        "types": ["investor"],
+        "substages": ["seed"],
+        "tags": ["seed", "venture-capital"],
+        "keywords": ["seed fund", "lead investor"]
+      }
+    },
+    "grants-non-dilutive": {
+      "label": "Non-Dilutive Grants",
+      "summary": "Public innovation grants, SBIR/STTR and state matching awards.",
+      "match": {
+        "types": ["government", "nonprofit"],
+        "substages": ["grants"],
+        "tags": ["grant", "sbir", "non-dilutive"],
+        "keywords": ["grant", "non-dilutive", "sbir"]
+      }
+    },
+    "growth-equity": {
+      "label": "Series A+ & Growth",
+      "summary": "Multi-stage and growth capital funds.",
+      "match": {
+        "types": ["investor"],
+        "substages": ["series-a", "growth"],
+        "tags": ["series-a", "growth"],
+        "keywords": ["series a", "series b", "growth equity"]
+      }
+    }
+  },
+  "category_priority": ["grants-non-dilutive", "pre-seed-angels", "seed-funds", "growth-equity"],
+  "category_order": ["pre-seed-angels", "seed-funds", "growth-equity", "grants-non-dilutive"],
+  "stages": {
+    "idea": { "label": "Pre-Seed", "substages": { "pre-seed": "Pre-Seed", "grants": "Grants" } },
+    "launch": { "label": "Seed", "substages": { "seed": "Seed", "grants": "Grants" } },
+    "growth": { "label": "Series A+", "substages": { "series-a": "Series A", "growth": "Growth" } },
+    "support": { "label": "Ecosystem Capital", "substages": { "grants": "Grants" } }
+  },
+  "regions": {
+    "front-range": { "label": "Front Range", "cities": ["Denver", "Boulder", "Colorado Springs"], "corridor": "front-range" },
+    "statewide": { "label": "Statewide / National", "cities": ["statewide"], "corridor": "statewide" }
+  }
+}
