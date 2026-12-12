@@ -1,0 +1,11 @@
+name: Feature
+description: Propose a feature or improvement (tracked on Project Board #41).
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+    validations:
+      required: true
