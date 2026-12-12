@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' ipc: http://ipc.localhost; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+  <title>Resourzeus Desktop (Open Source)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-game-hud="shown" data-motion="active">
+  <header class="topbar">
+    <div class="brand">
+      <div class="seal" aria-hidden="true">RZ</div>
+      <div>
+        <h1>Resourzeus</h1>
+        <p class="subtitle">Resourzeus is an AI directory agent built with Colorado Startups. Exhaustive directory studio for Linux and open source.</p>
+      </div>
+    </div>
+    <div class="toggles" role="group" aria-label="Accessibility and display preferences">
+      <button type="button" id="toggle-hud" class="btn-secondary" aria-pressed="false">Hide Game HUD</button>
+      <button type="button" id="toggle-motion" class="btn-secondary" aria-pressed="false">Pause motion</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="card" aria-labelledby="workspace-heading">
+      <div class="card-head">
+        <h2 id="workspace-heading">1. Directory Workspace &amp; Topic Pack</h2>
+        <span class="pill" id="workspace-status">Ready</span>
+      </div>
+      <div class="row">
+        <label for="pack-select">Starter Pack
+          <select id="pack-select">
+            <option value="startups">Startups Ecosystem</option>
+            <option value="investors">Investors &amp; Capital</option>
+            <option value="sponsors">Sponsors &amp; Hosts</option>
+            <option value="custom">Custom Community</option>
+          </select>
+        </label>
+        <label for="dir-name">Directory Title
+          <input id="dir-name" type="text" value="Community Resource Directory" maxlength="80" />
+        </label>
+        <button type="button" id="btn-init" class="btn-primary">Load Atlas Snapshot</button>
+      </div>
+    </section>
+
+    <section class="card game-hud-only" aria-labelledby="atlas-heading">
+      <div class="card-head">
+        <h2 id="atlas-heading">2. Atlas Mastery &amp; 5 Functional Shields</h2>
+        <strong id="mastery-pct">20% Mastery</strong>
+      </div>
+      <div class="meter-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20" id="mastery-bar-wrap">
+        <div class="meter-fill" id="mastery-fill"></div>
+      </div>
+      <div class="shields" id="shield-list" aria-live="polite"></div>
+    </section>
+
+    <section class="grid-two">
+      <article class="card" aria-labelledby="fog-heading">
+        <div class="card-head">
+          <h2 id="fog-heading">3. Fog-of-War Matrix (Category x Region)</h2>
+          <span class="muted" id="fog-summary">0 / 0 cells</span>
+        </div>
+        <div class="scroll-x" id="fog-matrix"></div>
+      </article>
+
+      <article class="card" aria-labelledby="bounty-heading">
+        <div class="card-head">
+          <h2 id="bounty-heading">4. 60-Second Micro-Bounties</h2>
+          <span class="muted">Clear one gap at a time</span>
+        </div>
+        <ul class="bounty-list" id="bounty-list"></ul>
+      </article>
+    </section>
+
+    <section class="grid-two">
+      <article class="card" aria-labelledby="mcp-heading">
+        <div class="card-head">
+          <h2 id="mcp-heading">5. AI Desktop Sync (8 Approved Clients + Open-Weight)</h2>
+          <span class="pill" id="mcp-state">Loopback Ready</span>
+        </div>
+        <p class="muted">Export verified configs for Claude (Desktop &amp; Code), Gemini CLI, Antigravity, GitHub Copilot (VS Code &amp; M365), OpenCode, Devin, Zed, Goose, plus local Ollama/Hugging Face workflows.</p>
+        <div class="chips" id="client-chips"></div>
+        <div class="row mt-1">
+          <button type="button" id="btn-builder-mcp" class="btn-secondary">Check Local Builder MCP</button>
+          <button type="button" id="btn-export-zip" class="btn-primary">Prepare Client ZIP Manifest</button>
+        </div>
+        <pre class="log-box" id="mcp-log" aria-live="polite"></pre>
+      </article>
+
+      <article class="card" aria-labelledby="ship-heading">
+        <div class="card-head">
+          <h2 id="ship-heading">6. GitHub PR &amp; Cloudflare $0 Edge Publish</h2>
+          <span class="pill" id="cloud-status">OAuth / Device Flow</span>
+        </div>
+        <p class="muted">Credentials live only in the operating system keyring and never cross into the webview. Publishing opens a separate approval window.</p>
+        <div class="row mt-1">
+          <button type="button" id="btn-check-accounts" class="btn-secondary">Check Keyring Connections</button>
+          <button type="button" id="btn-open-approve" class="btn-primary">Review &amp; Approve PR</button>
+        </div>
+        <pre class="log-box" id="account-log" aria-live="polite"></pre>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="voyage.js"></script>
+</body>
+</html>
