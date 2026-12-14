@@ -29,6 +29,27 @@ describe("packages/mcp-bundle", () => {
     assert.equal(parsedM365.runtimes[0]?.type, "RemoteMCPServer");
     assert.equal(parsedM365.runtimes[0]?.auth?.type, "None");
     assert.ok(entries.some((e) => e.path === "clients/antigravity/mcp_config.json"));
+
+    const claudeCode = entries.find((e) => e.path === "clients/claude-code/.mcp.json");
+    assert.ok(claudeCode);
+    assert.deepEqual(JSON.parse(String(claudeCode.content)), {
+      mcpServers: {
+        "resourzeus-demo": {
+          type: "http",
+          url: "https://resourzeus-demo.coloradostartups.workers.dev/mcp",
+        },
+      },
+    });
+
+    const geminiCli = entries.find((e) => e.path === "clients/gemini-cli/settings.json");
+    assert.ok(geminiCli);
+    assert.deepEqual(JSON.parse(String(geminiCli.content)), {
+      mcpServers: {
+        "resourzeus-demo": {
+          httpUrl: "https://resourzeus-demo.coloradostartups.workers.dev/mcp",
+        },
+      },
+    });
   });
 
   it("rejects every disallowed AI client and provider", () => {

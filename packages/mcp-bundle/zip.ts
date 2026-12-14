@@ -10,26 +10,50 @@ import {
   type AiClientEntry,
 } from "@colorado-startups/character-kit/registry";
 
-const EXCLUDED_REGISTRY_IDS = new Set(["openai", "grok", "cursor", "windsurf", "lmstudio"]);
 const EXTRA_FORBIDDEN_TERMS = ["gpt", "bard", "ai studio", "ai-studio", "xai", "meta ai", "meta-ai"] as const;
 const LEGACY_CLIENT_ALIASES: Record<string, string> = {
-  "gemini-cli": "antigravity",
   "copilot-m365": "m365-copilot",
 };
 const PORTAL_BUNDLE_DIR = "copilot-m365";
 const RECIPE_PLACEHOLDER_URL = "https://resourzeus-url-placeholder.invalid/mcp";
 
-const APPROVED_REGISTRY_CLIENTS: readonly AiClientEntry[] = AI_CLIENTS.filter(
-  (client) => isAllowedAiClient(client.id) && !EXCLUDED_REGISTRY_IDS.has(client.id),
-);
-const APPROVED_BY_ID = new Map(APPROVED_REGISTRY_CLIENTS.map((client) => [client.id, client]));
+function isApprovedRegistryClient(client: AiClientEntry): boolean {
+  return (
+    isAllowedAiClient(client.id) &&
+    client.configFormat !== "toml" &&
+    client.remoteConfigKind !== "windsurfServerUrl" &&
+    client.id !== "cursor" &&
+    client.id !== "lmstudio"
+  );
+}
 
-export const APPROVED_AI_CLIENTS: readonly string[] = APPROVED_REGISTRY_CLIENTS.map((client) => client.id);
+interface BundleTarget {
+  id: string;
+  entry: AiClientEntry;
+  variant?: "code-mcp" | "cli-httpurl";
+}
+
+const APPROVED_REGISTRY_CLIENTS: readonly AiClientEntry[] = AI_CLIENTS.filter(isApprovedRegistryClient);
+const BUNDLE_TARGETS: readonly BundleTarget[] = APPROVED_REGISTRY_CLIENTS.flatMap((entry) => {
+  const targets: BundleTarget[] = [{ id: entry.id, entry }];
+  const codeAlias = entry.aliases.find((alias) => alias.endsWith("-code"));
+  if (codeAlias) {
+    targets.push({ id: codeAlias, entry, variant: "code-mcp" });
+  }
+  const cliAlias = entry.aliases.find((alias) => entry.configPath.includes(`/.${alias}/`));
+  if (cliAlias) {
+    targets.push({ id: `${cliAlias}-cli`, entry, variant: "cli-httpurl" });
+  }
+  return targets;
+});
+const TARGET_BY_ID = new Map(BUNDLE_TARGETS.map((target) => [target.id, target]));
+
+export const APPROVED_AI_CLIENTS: readonly string[] = BUNDLE_TARGETS.map((target) => target.id);
 
 export type ApprovedAiClient = string;
 
 const EXCLUDED_REGISTRY_TERMS = AI_CLIENTS
-  .filter((client) => EXCLUDED_REGISTRY_IDS.has(client.id))
+  .filter((client) => !isApprovedRegistryClient(client))
   .flatMap((client) => [client.id, ...client.aliases]);
 
 export const FORBIDDEN_CLIENT_TERMS: readonly string[] = [
@@ -140,7 +164,7 @@ export function buildStoredZip(entries: readonly ZipEntryInput[]): Uint8Array {
   return out;
 }
 
-function resolveApprovedEntry(client: string): AiClientEntry {
+function resolveApprovedTarget(client: string): BundleTarget {
   const lowered = client.trim().toLowerCase();
   if (!isAllowedAiClient(lowered)) {
     throw new Error(`Unsupported or disallowed AI client requested: ${client}`);
@@ -150,16 +174,18 @@ function resolveApprovedEntry(client: string): AiClientEntry {
       throw new Error(`Unsupported or disallowed AI client requested: ${client}`);
     }
   }
+  const direct = TARGET_BY_ID.get(lowered);
+  if (direct) return direct;
   const canonical = LEGACY_CLIENT_ALIASES[lowered] ?? resolveClientId(lowered);
-  const entry = canonical ? APPROVED_BY_ID.get(canonical) : undefined;
-  if (!entry) {
+  const target = canonical ? TARGET_BY_ID.get(canonical) : undefined;
+  if (!target) {
     throw new Error(`Unknown AI client: ${client}. Allowed: ${APPROVED_AI_CLIENTS.join(", ")}`);
   }
-  return entry;
+  return target;
 }
 
 export function assertApprovedClient(client: string): asserts client is ApprovedAiClient {
-  resolveApprovedEntry(client);
+  resolveApprovedTarget(client);
 }
 
 export interface BundleGenerationOptions {
@@ -235,9 +261,34 @@ export function renderClientEntries(options: BundleGenerationOptions): ZipEntryI
   const entries: ZipEntryInput[] = [];
   const seen = new Set<string>();
   for (const raw of requested) {
-    const entry = resolveApprovedEntry(raw);
-    if (seen.has(entry.id)) continue;
-    seen.add(entry.id);
+    const target = resolveApprovedTarget(raw);
+    if (seen.has(target.id)) continue;
+    seen.add(target.id);
+    const { entry } = target;
+
+    if (target.variant === "code-mcp") {
+      entries.push({
+        path: `clients/${target.id}/.mcp.json`,
+        content: JSON.stringify(
+          { mcpServers: { [serverKey]: { type: "http", url: cleanUrl } } },
+          null,
+          2,
+        ) + "\n",
+      });
+      continue;
+    }
+
+    if (target.variant === "cli-httpurl") {
+      entries.push({
+        path: `clients/${target.id}/settings.json`,
+        content: JSON.stringify(
+          { mcpServers: { [serverKey]: { httpUrl: cleanUrl } } },
+          null,
+          2,
+        ) + "\n",
+      });
+      continue;
+    }
 
     if (entry.configFormat === "portal") {
       entries.push({
