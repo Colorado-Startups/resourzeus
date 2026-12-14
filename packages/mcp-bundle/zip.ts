@@ -17,6 +17,7 @@ const LEGACY_CLIENT_ALIASES: Record<string, string> = {
   "copilot-m365": "m365-copilot",
 };
 const PORTAL_BUNDLE_DIR = "copilot-m365";
+const RECIPE_PLACEHOLDER_URL = "https://resourzeus-url-placeholder.invalid/mcp";
 
 const APPROVED_REGISTRY_CLIENTS: readonly AiClientEntry[] = AI_CLIENTS.filter(
   (client) => isAllowedAiClient(client.id) && !EXCLUDED_REGISTRY_IDS.has(client.id),
@@ -168,13 +169,68 @@ export interface BundleGenerationOptions {
   clients?: readonly string[];
 }
 
-export function renderClientEntries(options: BundleGenerationOptions): ZipEntryInput[] {
-  const requested = options.clients?.length ? options.clients : APPROVED_AI_CLIENTS;
-  const serverKey = options.serverName.toLowerCase().replace(/[^a-z0-9-]+/g, "-") || "resourzeus";
-  const cleanUrl = options.mcpUrl.trim();
-  if (!/^https:\/\/[^\s]+$/.test(cleanUrl)) {
+export interface ApprovedClientsManifest {
+  schema: string;
+  skill_path: string;
+  clients: Array<{ id: string; name: string }>;
+}
+
+export function renderApprovedClientsManifest(): ApprovedClientsManifest {
+  return {
+    schema: "resourzeus.approved-clients/v1",
+    skill_path: ".agents/skills/resourzeus/SKILL.md",
+    clients: APPROVED_REGISTRY_CLIENTS.map((client) => ({ id: client.id, name: client.name })),
+  };
+}
+
+function normalizeServerSlug(rawName: string): string {
+  return (
+    rawName
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64)
+      .replace(/-+$/, "") || "resourzeus"
+  );
+}
+
+function validateSafeHttpsMcpUrl(rawUrl: string): string {
+  const cleanUrl = rawUrl.trim();
+  if (!cleanUrl.toLowerCase().startsWith("https://")) {
     throw new Error(`mcpUrl must be https: ${cleanUrl}`);
   }
+  for (let i = 0; i < cleanUrl.length; i += 1) {
+    const code = cleanUrl.charCodeAt(i);
+    if (code <= 32 || code === 127 || "'\"`<>\\{}".includes(cleanUrl[i])) {
+      throw new Error(`mcpUrl contains unsafe whitespace or characters: ${cleanUrl}`);
+    }
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(cleanUrl);
+  } catch {
+    throw new Error(`Invalid mcpUrl: ${cleanUrl}`);
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || !parsed.hostname) {
+    throw new Error(`mcpUrl must be https without credentials: ${cleanUrl}`);
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+  if (
+    host === "cn" ||
+    host.endsWith(".cn") ||
+    PRC_BLOCKED_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`)) ||
+    !isAllowedAiClient(host)
+  ) {
+    throw new Error(`mcpUrl references a blocked domain: ${host}`);
+  }
+  return cleanUrl;
+}
+
+export function renderClientEntries(options: BundleGenerationOptions): ZipEntryInput[] {
+  const requested = options.clients?.length ? options.clients : APPROVED_AI_CLIENTS;
+  const serverKey = normalizeServerSlug(options.serverName);
+  const cleanUrl = validateSafeHttpsMcpUrl(options.mcpUrl);
+  const hasQueryOrCliChars = /[?&$;|()!*]/.test(cleanUrl);
 
   const entries: ZipEntryInput[] = [];
   const seen = new Set<string>();
@@ -227,12 +283,15 @@ export function renderClientEntries(options: BundleGenerationOptions): ZipEntryI
     const recipe = renderClientRecipe(entry, {
       slug: serverKey,
       name: options.directoryName,
-      mcpUrl: cleanUrl,
+      mcpUrl: hasQueryOrCliChars ? RECIPE_PLACEHOLDER_URL : cleanUrl,
     });
+    const remoteConfig = hasQueryOrCliChars
+      ? recipe.remoteConfig.replaceAll(RECIPE_PLACEHOLDER_URL, cleanUrl)
+      : recipe.remoteConfig;
     const fileName = recipe.configPath.split("/").pop() || "mcp.json";
     entries.push({
       path: `clients/${entry.id}/${fileName}`,
-      content: `${recipe.remoteConfig}\n`,
+      content: `${remoteConfig}\n`,
     });
   }
 

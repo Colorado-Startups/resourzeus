@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 const SRC_DIR = path.resolve("desktop/src");
 
@@ -24,6 +25,17 @@ describe("desktop/src OSS app UI", () => {
     assert.match(indexHtml, /Hide Game HUD/);
     assert.match(indexHtml, /Pause motion/);
     assert.match(indexHtml, /Resourzeus is an AI directory agent built with Colorado Startups\./);
+  });
+
+  it("loads approved client labels from generated manifest", async () => {
+    const voyageUrl = pathToFileURL(path.join(SRC_DIR, "voyage.js")).href;
+    const { loadApprovedClientLabels } = (await import(voyageUrl)) as {
+      loadApprovedClientLabels: () => Promise<string[]>;
+    };
+    const labels = await loadApprovedClientLabels();
+    assert.ok(labels.length >= 8);
+    assert.ok(labels.some((label) => /Claude/i.test(label)));
+    assert.ok(labels.some((label) => /Antigravity/i.test(label)));
   });
 
   it("contains zero commercial pricing copy, dashes, or disallowed AI clients", () => {

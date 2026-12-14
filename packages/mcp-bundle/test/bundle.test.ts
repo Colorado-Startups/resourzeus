@@ -47,4 +47,58 @@ describe("packages/mcp-bundle", () => {
       );
     }
   });
+
+  it("normalizes non-ASCII, hyphen-edged, and >64-char server slugs cleanly", () => {
+    for (const rawName of [
+      "École Startup Network",
+      "---",
+      `${"a".repeat(63)}-trailing-segment-that-exceeds-sixty-four-chars`,
+    ]) {
+      const entries = renderClientEntries({
+        serverName: rawName,
+        mcpUrl: "https://resourzeus-demo.coloradostartups.workers.dev/mcp",
+        directoryName: rawName,
+      });
+      assert.equal(entries.length, APPROVED_AI_CLIENTS.length + 2);
+      const skill = entries.find((e) => e.path === ".agents/skills/resourzeus/SKILL.md");
+      assert.ok(skill);
+      const nameMatch = /^name:\s+(.+)$/m.exec(String(skill.content));
+      assert.ok(nameMatch);
+      assert.match(nameMatch[1], /^[a-z0-9][a-z0-9-]{0,63}$/);
+    }
+  });
+
+  it("applies uniform HTTPS URL validation and supports query parameters across all clients", () => {
+    const queryUrl = "https://resourzeus-demo.coloradostartups.workers.dev/mcp?tenant=community&mode=read";
+    const entries = renderClientEntries({
+      serverName: "resourzeus-demo",
+      mcpUrl: queryUrl,
+      directoryName: "Query Demo",
+    });
+    const antigravity = entries.find((e) => e.path === "clients/antigravity/mcp_config.json");
+    assert.ok(antigravity);
+    assert.equal(JSON.parse(String(antigravity.content)).mcpServers["resourzeus-demo"].url, queryUrl);
+
+    const m365 = entries.find((e) => e.path === "clients/copilot-m365/mcp-plugin.json");
+    assert.ok(m365);
+    assert.equal(JSON.parse(String(m365.content)).runtimes[0].spec.url, queryUrl);
+
+    for (const badUrl of [
+      "https://user:pass@example.com/mcp",
+      "https://deepseek.com/mcp",
+      "https://example.cn/mcp",
+      "http://resourzeus-demo.coloradostartups.workers.dev/mcp",
+    ]) {
+      for (const clients of [undefined, ["copilot-m365"], ["antigravity"]]) {
+        assert.throws(() =>
+          renderClientEntries({
+            serverName: "resourzeus-demo",
+            mcpUrl: badUrl,
+            directoryName: "Demo",
+            clients,
+          }),
+        );
+      }
+    }
+  });
 });

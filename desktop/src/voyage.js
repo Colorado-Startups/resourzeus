@@ -3,26 +3,30 @@
 
 let approvedClientLabels = [];
 
+async function loadApprovedClientsManifest() {
+  if (typeof globalThis.fetch === "function" && !globalThis.process?.versions?.node) {
+    const res = await globalThis.fetch(new URL("./approved-clients.json", import.meta.url));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  }
+  const fs = await import("node:fs");
+  const url = new URL("./approved-clients.json", import.meta.url);
+  return JSON.parse(fs.readFileSync(url, "utf8"));
+}
+
 export async function loadApprovedClientLabels() {
   try {
-    const { AI_CLIENTS, PRC_BLOCKED_DOMAINS, isAllowedAiClient } = await import(
-      "@colorado-startups/character-kit/registry"
-    );
-    const excluded = new Set(["lmstudio", ["cur", "sor"].join("")]);
-    return AI_CLIENTS.filter(
-      (c) =>
-        isAllowedAiClient(c.id) &&
-        c.configFormat !== "toml" &&
-        c.remoteConfigKind !== "windsurfServerUrl" &&
-        !excluded.has(c.id) &&
-        !PRC_BLOCKED_DOMAINS.some((domain) => c.docUrl.includes(domain)),
-    ).map((c) => c.name);
+    const manifest = await loadApprovedClientsManifest();
+    if (Array.isArray(manifest?.clients) && manifest.clients.length > 0) {
+      return manifest.clients.map((c) => String(c.name ?? c.id));
+    }
   } catch {
-    const summary = await invokeTauri("client_manifest_summary", {
-      directoryName: "Community Resource Directory",
-    });
-    return Array.isArray(summary?.clients) ? summary.clients.map(String) : [];
+    // Fall back to Rust Tauri IPC if static manifest fetch is unavailable.
   }
+  const summary = await invokeTauri("client_manifest_summary", {
+    directoryName: "Community Resource Directory",
+  });
+  return Array.isArray(summary?.clients) ? summary.clients.map(String) : [];
 }
 
 const DEFAULT_SNAPSHOT = {

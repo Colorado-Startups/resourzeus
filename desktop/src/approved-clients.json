@@ -1,0 +1,42 @@
+{
+  "schema": "resourzeus.approved-clients/v1",
+  "skill_path": ".agents/skills/resourzeus/SKILL.md",
+  "clients": [
+    {
+      "id": "devin",
+      "name": "Devin Desktop"
+    },
+    {
+      "id": "claude",
+      "name": "Claude Desktop / Cowork / Code"
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity / Gemini"
+    },
+    {
+      "id": "zed",
+      "name": "Zed"
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode"
+    },
+    {
+      "id": "goose",
+      "name": "Goose"
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama"
+    },
+    {
+      "id": "m365-copilot",
+      "name": "Microsoft 365 Copilot"
+    },
+    {
+      "id": "github-copilot",
+      "name": "GitHub Copilot"
+    }
+  ]
+}

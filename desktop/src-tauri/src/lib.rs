@@ -165,23 +165,27 @@ fn start_builder_mcp(state: State<'_, DesktopState>) -> Result<builder_mcp::Buil
     })
 }
 
+const APPROVED_CLIENTS_MANIFEST: &str = include_str!("../../src/approved-clients.json");
+
 #[tauri::command]
 fn client_manifest_summary(directory_name: String) -> serde_json::Value {
+    let manifest: serde_json::Value = serde_json::from_str(APPROVED_CLIENTS_MANIFEST)
+        .unwrap_or_else(|_| serde_json::json!({ "clients": [], "skill_path": ".agents/skills/resourzeus/SKILL.md" }));
+    let clients: Vec<String> = manifest["clients"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| item["id"].as_str().map(String::from))
+                .collect()
+        })
+        .unwrap_or_default();
+    let skill_path = manifest["skill_path"]
+        .as_str()
+        .unwrap_or(".agents/skills/resourzeus/SKILL.md");
     serde_json::json!({
         "directory": directory_name,
-        "clients": [
-            "claude-desktop",
-            "claude-code",
-            "gemini-cli",
-            "antigravity",
-            "copilot-vscode",
-            "copilot-m365",
-            "opencode",
-            "devin",
-            "zed",
-            "goose"
-        ],
-        "skill_path": ".agents/skills/resourzeus/SKILL.md"
+        "clients": clients,
+        "skill_path": skill_path
     })
 }
 
@@ -295,6 +299,16 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn client_manifest_summary_loads_generated_registry_manifest() {
+        let summary = client_manifest_summary("Demo Directory".to_string());
+        let clients = summary["clients"].as_array().expect("clients array");
+        assert!(clients.len() >= 8);
+        assert!(clients.iter().any(|c| c == "claude"));
+        assert!(clients.iter().any(|c| c == "antigravity"));
+        assert_eq!(summary["skill_path"].as_str(), Some(".agents/skills/resourzeus/SKILL.md"));
+    }
 
     #[test]
     fn atlas_snapshot_emits_pack_specific_cells_and_bounties() {
