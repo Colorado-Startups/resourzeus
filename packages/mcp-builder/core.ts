@@ -9,14 +9,7 @@ import { checkTree, detectPromptInjection, embeddedUrls } from "../core/safety.t
 import { validateRecord } from "../core/schema.ts";
 import { serializeResourceYaml } from "../core/yaml.ts";
 import { APPROVED_AI_CLIENTS, buildAiClientZip } from "../mcp-bundle/zip.ts";
-
-export const BUILDER_PROTOCOL_VERSIONS = [
-  "2026-07-28",
-  "2025-11-25",
-  "2025-06-18",
-  "2025-03-26",
-  "2024-11-05",
-] as const;
+import { DUAL_SPEC_PROTOCOL_VERSIONS, LATEST_PROTOCOL_VERSION } from "@colorado-startups/character-kit/worker";
 
 export interface BuilderToolDef {
   name: string;
@@ -200,9 +193,9 @@ export async function handleBuilderRpc(
   if (method === "initialize") {
     const params = (message.params ?? {}) as Record<string, unknown>;
     const requested = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
-    const negotiated = (BUILDER_PROTOCOL_VERSIONS as readonly string[]).includes(requested)
+    const negotiated = DUAL_SPEC_PROTOCOL_VERSIONS.includes(requested)
       ? requested
-      : BUILDER_PROTOCOL_VERSIONS[0];
+      : LATEST_PROTOCOL_VERSION;
     return {
       jsonrpc: "2.0",
       id,
@@ -226,7 +219,7 @@ export async function handleBuilderRpc(
         resultType: "complete",
         ttlMs: 60_000,
         cacheScope: "private",
-        supportedVersions: BUILDER_PROTOCOL_VERSIONS,
+        supportedVersions: DUAL_SPEC_PROTOCOL_VERSIONS,
         capabilities: { tools: { listChanged: false } },
         _meta: {
           "io.modelcontextprotocol/serverInfo": {

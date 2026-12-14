@@ -6,7 +6,7 @@
 | Surface | [Resourzeus Wiki](https://github.com/Colorado-Startups/resourzeus/wiki) · [Board #41](https://github.com/orgs/Colorado-Startups/projects/41) · [Issues](https://github.com/Colorado-Startups/resourzeus/issues) · [Colorado Flagship (`resources`)](https://github.com/Colorado-Startups/resources) |
 | --- | --- |
 
-Open-source topic-agnostic exhaustive resource directory engine, **Atlas Mastery** completeness system, hybrid `$0` Cloudflare Static Assets + stateless `/mcp` (`2026-07-28`), Dual MCP (`Public Directory` + `Local Builder`), and free Linux desktop installer.
+Open-source topic-agnostic exhaustive resource directory engine, **Atlas Mastery** completeness system, hybrid `$0` Cloudflare Static Assets + stateless `/mcp` (`@colorado-startups/character-kit` dual-spec), Dual MCP (`Public Directory` + `Local Builder`), and free Linux desktop installer.
 
 ## Architecture
 
@@ -15,7 +15,7 @@ flowchart LR
   YAML["1. Topic Pack + YAML Corpus<br/>(Startups · Investors · Sponsors · Custom)"] --> TS["2. Pure Erasable TS Core<br/>(16 Safety Gates + Atlas Engine)"]
   TS --> CDN["3. Cloudflare Static Assets<br/>(Unlimited $0 CDN: HTML, JSON, AI.md)"]
   TS --> MCP["Stateless /mcp Worker<br/>(run_worker_first: /mcp)"]
-  MCP --> AI["8 Approved AI Desktops<br/>(OIDC MCP Registry + Setup ZIP)"]
+  MCP --> AI["Approved AI Clients<br/>(@colorado-startups/character-kit + Setup ZIP)"]
 ```
 
 ## Governance & Community

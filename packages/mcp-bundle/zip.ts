@@ -1,34 +1,39 @@
 // Zero-dependency stored ZIP builder and AI Desktop client configuration generator.
-// Enforces the approved client allow-list (zero forbidden providers or clients).
+// Derives client metadata from @colorado-startups/character-kit/registry while enforcing Resourzeus policy.
 
-export const APPROVED_AI_CLIENTS = [
-  "claude-desktop",
-  "claude-code",
-  "gemini-cli",
-  "antigravity",
-  "copilot-vscode",
-  "copilot-m365",
-  "opencode",
-  "devin",
-  "zed",
-  "goose",
-] as const;
+import {
+  AI_CLIENTS,
+  PRC_BLOCKED_DOMAINS,
+  isAllowedAiClient,
+  renderClientRecipe,
+  resolveClientId,
+  type AiClientEntry,
+} from "@colorado-startups/character-kit/registry";
 
-export type ApprovedAiClient = (typeof APPROVED_AI_CLIENTS)[number];
+const EXCLUDED_REGISTRY_IDS = new Set(["openai", "grok", "cursor", "windsurf", "lmstudio"]);
+const EXTRA_FORBIDDEN_TERMS = ["gpt", "bard", "ai studio", "ai-studio", "xai", "meta ai", "meta-ai"] as const;
+const LEGACY_CLIENT_ALIASES: Record<string, string> = {
+  "gemini-cli": "antigravity",
+  "copilot-m365": "m365-copilot",
+};
+const PORTAL_BUNDLE_DIR = "copilot-m365";
 
-export const FORBIDDEN_CLIENT_TERMS = [
-  "chatgpt",
-  "openai",
-  "gpt",
-  "bard",
-  "ai studio",
-  "ai-studio",
-  "grok",
-  "xai",
-  "meta ai",
-  "meta-ai",
-  "cursor",
-] as const;
+const APPROVED_REGISTRY_CLIENTS: readonly AiClientEntry[] = AI_CLIENTS.filter(
+  (client) => isAllowedAiClient(client.id) && !EXCLUDED_REGISTRY_IDS.has(client.id),
+);
+const APPROVED_BY_ID = new Map(APPROVED_REGISTRY_CLIENTS.map((client) => [client.id, client]));
+
+export const APPROVED_AI_CLIENTS: readonly string[] = APPROVED_REGISTRY_CLIENTS.map((client) => client.id);
+
+export type ApprovedAiClient = string;
+
+const EXCLUDED_REGISTRY_TERMS = AI_CLIENTS
+  .filter((client) => EXCLUDED_REGISTRY_IDS.has(client.id))
+  .flatMap((client) => [client.id, ...client.aliases]);
+
+export const FORBIDDEN_CLIENT_TERMS: readonly string[] = [
+  ...new Set([...EXCLUDED_REGISTRY_TERMS, ...EXTRA_FORBIDDEN_TERMS]),
+];
 
 export interface ZipEntryInput {
   path: string;
@@ -134,16 +139,26 @@ export function buildStoredZip(entries: readonly ZipEntryInput[]): Uint8Array {
   return out;
 }
 
-export function assertApprovedClient(client: string): asserts client is ApprovedAiClient {
+function resolveApprovedEntry(client: string): AiClientEntry {
   const lowered = client.trim().toLowerCase();
+  if (!isAllowedAiClient(lowered)) {
+    throw new Error(`Unsupported or disallowed AI client requested: ${client}`);
+  }
   for (const banned of FORBIDDEN_CLIENT_TERMS) {
     if (lowered.includes(banned)) {
       throw new Error(`Unsupported or disallowed AI client requested: ${client}`);
     }
   }
-  if (!(APPROVED_AI_CLIENTS as readonly string[]).includes(lowered)) {
+  const canonical = LEGACY_CLIENT_ALIASES[lowered] ?? resolveClientId(lowered);
+  const entry = canonical ? APPROVED_BY_ID.get(canonical) : undefined;
+  if (!entry) {
     throw new Error(`Unknown AI client: ${client}. Allowed: ${APPROVED_AI_CLIENTS.join(", ")}`);
   }
+  return entry;
+}
+
+export function assertApprovedClient(client: string): asserts client is ApprovedAiClient {
+  resolveApprovedEntry(client);
 }
 
 export interface BundleGenerationOptions {
@@ -162,149 +177,66 @@ export function renderClientEntries(options: BundleGenerationOptions): ZipEntryI
   }
 
   const entries: ZipEntryInput[] = [];
-  const seen = new Set<ApprovedAiClient>();
+  const seen = new Set<string>();
   for (const raw of requested) {
-    assertApprovedClient(raw);
-    const client = raw.trim().toLowerCase() as ApprovedAiClient;
-    if (seen.has(client)) continue;
-    seen.add(client);
+    const entry = resolveApprovedEntry(raw);
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
 
-    switch (client) {
-      case "claude-desktop":
-        entries.push({
-          path: "clients/claude-desktop/claude_desktop_config.json",
-          content: JSON.stringify(
-            { mcpServers: { [serverKey]: { type: "http", url: cleanUrl } } },
-            null,
-            2,
-          ) + "\n",
-        });
-        break;
-      case "claude-code":
-        entries.push({
-          path: "clients/claude-code/.mcp.json",
-          content: JSON.stringify(
-            { mcpServers: { [serverKey]: { type: "http", url: cleanUrl } } },
-            null,
-            2,
-          ) + "\n",
-        });
-        break;
-      case "gemini-cli":
-        entries.push({
-          path: "clients/gemini-cli/settings.json",
-          content: JSON.stringify(
-            { mcpServers: { [serverKey]: { httpUrl: cleanUrl } } },
-            null,
-            2,
-          ) + "\n",
-        });
-        break;
-      case "antigravity":
-        entries.push({
-          path: "clients/antigravity/mcp_config.json",
-          content: JSON.stringify(
-            { mcpServers: { [serverKey]: { serverUrl: cleanUrl } } },
-            null,
-            2,
-          ) + "\n",
-        });
-        break;
-      case "copilot-vscode":
-        entries.push({
-          path: "clients/copilot-vscode/mcp.json",
-          content: JSON.stringify(
-            { servers: { [serverKey]: { type: "http", url: cleanUrl } } },
-            null,
-            2,
-          ) + "\n",
-        });
-        break;
-      case "copilot-m365":
-        entries.push({
-          path: "clients/copilot-m365/declarative-agent.json",
-          content: JSON.stringify(
-            {
-              $schema: "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.3/schema.json",
-              version: "v1.3",
-              name: options.directoryName,
-              description: `Read-only MCP connector for ${options.directoryName} (${cleanUrl}).`,
-              actions: [{ id: serverKey, file: "mcp-plugin.json" }],
-            },
-            null,
-            2,
-          ) + "\n",
-        });
-        entries.push({
-          path: "clients/copilot-m365/mcp-plugin.json",
-          content: JSON.stringify(
-            {
-              $schema: "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
-              schema_version: "v2.4",
-              name_for_human: options.directoryName,
-              description_for_human: `Search verified resources from ${options.directoryName}.`,
-              namespace: serverKey,
-              functions: [],
-              runtimes: [
-                {
-                  type: "RemoteMCPServer",
-                  auth: { type: "None" },
-                  spec: { url: cleanUrl },
-                  run_for_functions: ["*"],
-                },
-              ],
-            },
-            null,
-            2,
-          ) + "\n",
-        });
-        break;
-      case "opencode":
-        entries.push({
-          path: "clients/opencode/opencode.json",
-          content: JSON.stringify(
-            { mcp: { [serverKey]: { type: "remote", url: cleanUrl, enabled: true } } },
-            null,
-            2,
-          ) + "\n",
-        });
-        break;
-      case "devin":
-        entries.push({
-          path: "clients/devin/mcp.json",
-          content: JSON.stringify(
-            { mcpServers: { [serverKey]: { transport: "http", url: cleanUrl } } },
-            null,
-            2,
-          ) + "\n",
-        });
-        break;
-      case "zed":
-        entries.push({
-          path: "clients/zed/settings.json",
-          content: JSON.stringify(
-            { context_servers: { [serverKey]: { source: "custom", url: cleanUrl } } },
-            null,
-            2,
-          ) + "\n",
-        });
-        break;
-      case "goose":
-        entries.push({
-          path: "clients/goose/config.yaml",
-          content: [
-            "extensions:",
-            `  ${serverKey}:`,
-            "    enabled: true",
-            "    type: streamable_http",
-            `    uri: ${cleanUrl}`,
-            "",
-          ].join("\n"),
-        });
-        break;
+    if (entry.configFormat === "portal") {
+      entries.push({
+        path: `clients/${PORTAL_BUNDLE_DIR}/declarative-agent.json`,
+        content: JSON.stringify(
+          {
+            $schema: "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.3/schema.json",
+            version: "v1.3",
+            name: options.directoryName,
+            description: `Read-only MCP connector for ${options.directoryName} (${cleanUrl}).`,
+            actions: [{ id: serverKey, file: "mcp-plugin.json" }],
+          },
+          null,
+          2,
+        ) + "\n",
+      });
+      entries.push({
+        path: `clients/${PORTAL_BUNDLE_DIR}/mcp-plugin.json`,
+        content: JSON.stringify(
+          {
+            $schema: "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
+            schema_version: "v2.4",
+            name_for_human: options.directoryName,
+            description_for_human: `Search verified resources from ${options.directoryName}.`,
+            namespace: serverKey,
+            functions: [],
+            runtimes: [
+              {
+                type: "RemoteMCPServer",
+                auth: { type: "None" },
+                spec: { url: cleanUrl },
+                run_for_functions: ["*"],
+              },
+            ],
+          },
+          null,
+          2,
+        ) + "\n",
+      });
+      continue;
     }
+
+    const recipe = renderClientRecipe(entry, {
+      slug: serverKey,
+      name: options.directoryName,
+      mcpUrl: cleanUrl,
+    });
+    const fileName = recipe.configPath.split("/").pop() || "mcp.json";
+    entries.push({
+      path: `clients/${entry.id}/${fileName}`,
+      content: `${recipe.remoteConfig}\n`,
+    });
   }
 
+  const approvedNames = APPROVED_REGISTRY_CLIENTS.map((c) => c.name).join(", ");
   entries.push({
     path: ".agents/skills/resourzeus/SKILL.md",
     content: [
@@ -315,7 +247,7 @@ export function renderClientEntries(options: BundleGenerationOptions): ZipEntryI
       "",
       `# ${options.directoryName} (Resourzeus MCP)`,
       "",
-      `Connect your approved AI assistant (Claude, Gemini, Antigravity, GitHub Copilot, OpenCode, Devin, Zed, Goose, or open-weight runner) to ${cleanUrl}.`,
+      `Connect your approved AI assistant (${approvedNames}) to ${cleanUrl}.`,
       "",
       "Available read-only MCP tools:",
       "- `search_resources`",
@@ -328,13 +260,18 @@ export function renderClientEntries(options: BundleGenerationOptions): ZipEntryI
     ].join("\n"),
   });
 
-  // Safety guard: assert zero forbidden terms leaked into entry paths or text contents.
+  // Safety guard: assert zero forbidden terms or PRC blocked domains leaked into entries.
   for (const entry of entries) {
     const text = typeof entry.content === "string" ? entry.content : new TextDecoder().decode(entry.content);
     const combined = `${entry.path}\n${text}`.toLowerCase();
     for (const banned of FORBIDDEN_CLIENT_TERMS) {
       if (new RegExp(`\\b${banned.replace(/\s+/g, "\\s+")}\\b`, "i").test(combined)) {
         throw new Error(`Generated MCP bundle contains forbidden term: ${banned}`);
+      }
+    }
+    for (const domain of PRC_BLOCKED_DOMAINS) {
+      if (combined.includes(domain)) {
+        throw new Error(`Generated MCP bundle contains blocked domain: ${domain}`);
       }
     }
   }

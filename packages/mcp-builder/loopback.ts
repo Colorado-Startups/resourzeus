@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { handleBuilderRpc } from "./core.ts";
+import { LATEST_PROTOCOL_VERSION } from "@colorado-startups/character-kit/worker";
 
 function constantTimeTokenMatch(provided: string, expected: string): boolean {
   const a = Buffer.from(provided, "utf8");
@@ -80,7 +81,7 @@ export async function startLoopbackBuilderServer(options: {
     const reply = await handleBuilderRpc(parsed, options.root);
     res.writeHead(reply === null ? 202 : 200, {
       "content-type": "application/json",
-      "mcp-protocol-version": "2026-07-28",
+      "mcp-protocol-version": LATEST_PROTOCOL_VERSION,
       "cache-control": "no-store",
     });
     res.end(reply === null ? "" : JSON.stringify(reply));

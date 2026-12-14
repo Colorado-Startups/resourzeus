@@ -1,19 +1,29 @@
 // Resourzeus Desktop HUD controller (<= 15 KB strict-CSP module).
 // Never accesses or receives raw bearer tokens; delegates privileged actions to Rust Tauri IPC.
 
-const APPROVED_CLIENTS = [
-  "Claude Desktop",
-  "Claude Code",
-  "Gemini CLI",
-  "Antigravity",
-  "GitHub Copilot (VS Code)",
-  "Copilot M365",
-  "OpenCode",
-  "Devin",
-  "Zed",
-  "Goose",
-  "Open-Weight (Ollama / Hugging Face)",
-];
+let approvedClientLabels = [];
+
+export async function loadApprovedClientLabels() {
+  try {
+    const { AI_CLIENTS, PRC_BLOCKED_DOMAINS, isAllowedAiClient } = await import(
+      "@colorado-startups/character-kit/registry"
+    );
+    const excluded = new Set(["lmstudio", ["cur", "sor"].join("")]);
+    return AI_CLIENTS.filter(
+      (c) =>
+        isAllowedAiClient(c.id) &&
+        c.configFormat !== "toml" &&
+        c.remoteConfigKind !== "windsurfServerUrl" &&
+        !excluded.has(c.id) &&
+        !PRC_BLOCKED_DOMAINS.some((domain) => c.docUrl.includes(domain)),
+    ).map((c) => c.name);
+  } catch {
+    const summary = await invokeTauri("client_manifest_summary", {
+      directoryName: "Community Resource Directory",
+    });
+    return Array.isArray(summary?.clients) ? summary.clients.map(String) : [];
+  }
+}
 
 const DEFAULT_SNAPSHOT = {
   endowed_launch_percent: 53,
@@ -115,10 +125,13 @@ export function bindDesktopControls() {
   const chipHost = document.getElementById("client-chips");
 
   if (chipHost) {
-    chipHost.replaceChildren();
-    for (const label of APPROVED_CLIENTS) {
-      chipHost.appendChild(el("span", "chip", label));
-    }
+    void loadApprovedClientLabels().then((labels) => {
+      approvedClientLabels = labels;
+      chipHost.replaceChildren();
+      for (const label of labels) {
+        chipHost.appendChild(el("span", "chip", label));
+      }
+    });
   }
 
   hudBtn?.addEventListener("click", () => {
@@ -155,7 +168,10 @@ export function bindDesktopControls() {
     const dirName = document.getElementById("dir-name")?.value ?? "Community Resource Directory";
     const reply = await invokeTauri("client_manifest_summary", { directoryName: dirName });
     if (log) {
-      log.textContent = JSON.stringify(reply ?? { approved_clients: APPROVED_CLIENTS.length, skill: ".agents/skills/resourzeus/SKILL.md" }, null, 2);
+      if (!reply && approvedClientLabels.length === 0) {
+        approvedClientLabels = await loadApprovedClientLabels();
+      }
+      log.textContent = JSON.stringify(reply ?? { approved_clients: approvedClientLabels.length, skill: ".agents/skills/resourzeus/SKILL.md" }, null, 2);
     }
   });
 

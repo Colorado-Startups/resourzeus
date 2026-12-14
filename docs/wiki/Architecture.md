@@ -7,4 +7,6 @@ flowchart LR
   PARSE & SCHEMA --> BUNDLE["bundle.ts -> dist/public/"]
   BUNDLE --> ASSETS["Cloudflare Workers Static Assets"]
   BUNDLE --> WORKER["Stateless /mcp Worker"]
+  KIT["@colorado-startups/character-kit<br/>(worker + registry)"] --> WORKER
+  KIT --> CLIENTS["mcp-bundle + Desktop HUD"]
 ```
