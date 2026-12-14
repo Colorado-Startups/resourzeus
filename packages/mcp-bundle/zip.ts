@@ -286,7 +286,7 @@ export function renderClientEntries(options: BundleGenerationOptions): ZipEntryI
       mcpUrl: hasQueryOrCliChars ? RECIPE_PLACEHOLDER_URL : cleanUrl,
     });
     const remoteConfig = hasQueryOrCliChars
-      ? recipe.remoteConfig.replaceAll(RECIPE_PLACEHOLDER_URL, cleanUrl)
+      ? recipe.remoteConfig.replaceAll(RECIPE_PLACEHOLDER_URL, () => cleanUrl)
       : recipe.remoteConfig;
     const fileName = recipe.configPath.split("/").pop() || "mcp.json";
     entries.push({

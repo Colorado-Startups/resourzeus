@@ -83,6 +83,19 @@ describe("packages/mcp-bundle", () => {
     assert.ok(m365);
     assert.equal(JSON.parse(String(m365.content)).runtimes[0].spec.url, queryUrl);
 
+    const dollarQueryUrl = "https://example.org/mcp?x=$&y=$$";
+    const dollarEntries = renderClientEntries({
+      serverName: "resourzeus-demo",
+      mcpUrl: dollarQueryUrl,
+      directoryName: "Dollar Query Demo",
+    });
+    const dollarAntigravity = dollarEntries.find((e) => e.path === "clients/antigravity/mcp_config.json");
+    assert.ok(dollarAntigravity);
+    assert.equal(JSON.parse(String(dollarAntigravity.content)).mcpServers["resourzeus-demo"].url, dollarQueryUrl);
+    const dollarM365 = dollarEntries.find((e) => e.path === "clients/copilot-m365/mcp-plugin.json");
+    assert.ok(dollarM365);
+    assert.equal(JSON.parse(String(dollarM365.content)).runtimes[0].spec.url, dollarQueryUrl);
+
     for (const badUrl of [
       "https://user:pass@example.com/mcp",
       "https://deepseek.com/mcp",

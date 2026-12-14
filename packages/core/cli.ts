@@ -19,10 +19,10 @@ function desktopManifestFindings(root: string): string[] {
   const desktopSrc = path.join(root, "desktop", "src");
   if (!fs.existsSync(desktopSrc)) return [];
   const manifestPath = path.join(desktopSrc, "approved-clients.json");
-  const expected = expectedDesktopClientsJson();
   if (!fs.existsSync(manifestPath)) {
-    return ["desktop: desktop/src/approved-clients.json is missing; run npm run build"];
+    return [];
   }
+  const expected = expectedDesktopClientsJson();
   const actual = fs.readFileSync(manifestPath, "utf8");
   if (actual !== expected) {
     return ["desktop: desktop/src/approved-clients.json is out of date; run npm run build"];

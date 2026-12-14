@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { renderApprovedClientsManifest } from "../../packages/mcp-bundle/zip.ts";
 
 const SRC_DIR = path.resolve("desktop/src");
 
@@ -28,14 +29,25 @@ describe("desktop/src OSS app UI", () => {
   });
 
   it("loads approved client labels from generated manifest", async () => {
-    const voyageUrl = pathToFileURL(path.join(SRC_DIR, "voyage.js")).href;
-    const { loadApprovedClientLabels } = (await import(voyageUrl)) as {
-      loadApprovedClientLabels: () => Promise<string[]>;
-    };
-    const labels = await loadApprovedClientLabels();
-    assert.ok(labels.length >= 8);
-    assert.ok(labels.some((label) => /Claude/i.test(label)));
-    assert.ok(labels.some((label) => /Antigravity/i.test(label)));
+    const manifestPath = path.join(SRC_DIR, "approved-clients.json");
+    const createdTemp = !fs.existsSync(manifestPath);
+    if (createdTemp) {
+      fs.writeFileSync(manifestPath, `${JSON.stringify(renderApprovedClientsManifest(), null, 2)}\n`, "utf8");
+    }
+    try {
+      const voyageUrl = pathToFileURL(path.join(SRC_DIR, "voyage.js")).href;
+      const { loadApprovedClientLabels } = (await import(voyageUrl)) as {
+        loadApprovedClientLabels: () => Promise<string[]>;
+      };
+      const labels = await loadApprovedClientLabels();
+      assert.ok(labels.length >= 8);
+      assert.ok(labels.some((label) => /Claude/i.test(label)));
+      assert.ok(labels.some((label) => /Antigravity/i.test(label)));
+    } finally {
+      if (createdTemp) {
+        fs.rmSync(manifestPath, { force: true });
+      }
+    }
   });
 
   it("contains zero commercial pricing copy, dashes, or disallowed AI clients", () => {
