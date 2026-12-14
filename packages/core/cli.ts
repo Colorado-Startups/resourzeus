@@ -10,6 +10,26 @@ import { runLinkCheck } from "./links.ts";
 import { CannotCheckError, checkTree, runSafetySelfTest } from "./safety.ts";
 import { serializeResourceYaml } from "./yaml.ts";
 
+async function expectedDesktopClientsJson(): Promise<string> {
+  const { renderApprovedClientsManifest } = await import("../mcp-bundle/zip.ts");
+  return `${JSON.stringify(renderApprovedClientsManifest(), null, 2)}\n`;
+}
+
+async function desktopManifestFindings(root: string): Promise<string[]> {
+  const desktopSrc = path.join(root, "desktop", "src");
+  if (!fs.existsSync(desktopSrc)) return [];
+  const manifestPath = path.join(desktopSrc, "approved-clients.json");
+  if (!fs.existsSync(manifestPath)) {
+    return [];
+  }
+  const expected = await expectedDesktopClientsJson();
+  const actual = fs.readFileSync(manifestPath, "utf8");
+  if (actual !== expected) {
+    return ["desktop: desktop/src/approved-clients.json is out of date; run npm run build"];
+  }
+  return [];
+}
+
 const HERE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PACKS_DIR = fs.existsSync(path.join(HERE_DIR, "packs"))
   ? path.join(HERE_DIR, "packs")
@@ -47,7 +67,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       return runSafetySelfTest();
     }
     try {
-      const findings = checkTree(root);
+      const findings = [...checkTree(root), ...(await desktopManifestFindings(root))];
       for (const f of findings) console.log(`checks: ${f}`);
       console.log(findings.length === 0 ? "checks: clean" : `checks: ${findings.length} finding(s)`);
       return findings.length === 0 ? 0 : 1;
@@ -67,6 +87,18 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     if (result.exitCode !== 0) {
       for (const err of result.errors) console.error(err);
       return result.exitCode;
+    }
+    const desktopFindings = await desktopManifestFindings(root);
+    if (checkOnly && desktopFindings.length > 0) {
+      for (const err of desktopFindings) console.error(err);
+      return 1;
+    }
+    if (!checkOnly && cmd === "build" && fs.existsSync(path.join(root, "desktop", "src"))) {
+      fs.writeFileSync(
+        path.join(root, "desktop", "src", "approved-clients.json"),
+        await expectedDesktopClientsJson(),
+        "utf8",
+      );
     }
     if (cmd === "atlas" && result.atlas) {
       console.log(JSON.stringify(result.atlas, null, 2));

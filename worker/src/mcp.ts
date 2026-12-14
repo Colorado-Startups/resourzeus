@@ -1,13 +1,7 @@
-// Stateless Streamable HTTP MCP handler (protocol 2026-07-28 down to 2024-11-05).
+// Stateless Streamable HTTP MCP handler (protocol versions via @colorado-startups/character-kit/worker).
 // Exposes 6 read-only tools plus founder_path alias and MCP resources from compiled directory data.
 
-export const SUPPORTED_MCP_VERSIONS = [
-  "2026-07-28",
-  "2025-11-25",
-  "2025-06-18",
-  "2025-03-26",
-  "2024-11-05",
-] as const;
+import { DUAL_SPEC_PROTOCOL_VERSIONS, LATEST_PROTOCOL_VERSION } from "@colorado-startups/character-kit/worker";
 
 export interface DirectoryAssetRecord {
   id: string;
@@ -199,10 +193,10 @@ function clampLimit(raw: unknown, fallback = 15): number {
 }
 
 function negotiateVersion(requested: string | null | undefined): string {
-  if (requested && (SUPPORTED_MCP_VERSIONS as readonly string[]).includes(requested)) {
+  if (requested && DUAL_SPEC_PROTOCOL_VERSIONS.includes(requested)) {
     return requested;
   }
-  return SUPPORTED_MCP_VERSIONS[0];
+  return LATEST_PROTOCOL_VERSION;
 }
 
 function summarizeRecord(r: DirectoryAssetRecord) {
@@ -306,7 +300,7 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
         transport: "streamable-http",
         stateless: true,
         protocolVersion,
-        supportedProtocolVersions: SUPPORTED_MCP_VERSIONS,
+        supportedProtocolVersions: DUAL_SPEC_PROTOCOL_VERSIONS,
         tools: PUBLIC_MCP_TOOLS.map((t) => t.name),
         active_resources: bundle.active_count,
       },
@@ -388,7 +382,7 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
           resultType: "complete",
           ttlMs: 300_000,
           cacheScope: "public",
-          supportedVersions: SUPPORTED_MCP_VERSIONS,
+          supportedVersions: DUAL_SPEC_PROTOCOL_VERSIONS,
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           _meta: {
             "io.modelcontextprotocol/serverInfo": {

@@ -4,3 +4,4 @@ dist-bin/
 .wrangler/
 target/
 .DS_Store
+desktop/src/approved-clients.json
