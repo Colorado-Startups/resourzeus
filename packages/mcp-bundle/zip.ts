@@ -1,7 +1,8 @@
-// Zero-dependency stored ZIP builder and AI Desktop client configuration generator.
+// Deterministic stored/deflated ZIP builder via @colorado-startups/character-kit/pack
+// and AI Desktop client configuration generator.
 // Derives client metadata from @colorado-startups/character-kit/registry while enforcing Resourzeus policy.
 
-import { buildZip, crc32 as kitCrc32 } from "@colorado-startups/character-kit/pack";
+import { buildZip } from "@colorado-startups/character-kit/pack";
 import {
   AI_CLIENTS,
   PRC_BLOCKED_DOMAINS,
@@ -66,20 +67,18 @@ export interface ZipEntryInput {
   content: string | Uint8Array;
 }
 
-function crc32(data: Uint8Array): number {
-  return kitCrc32(data);
-}
-
 export function buildStoredZip(entries: readonly ZipEntryInput[]): Uint8Array {
-  return buildZip(
-    entries.map((entry) => {
-      const cleanPath = entry.path.replace(/^\/+/, "");
-      if (!cleanPath || cleanPath.includes("..") || cleanPath.includes("\\")) {
-        throw new Error(`Unsafe ZIP entry path: ${entry.path}`);
-      }
-      return { path: cleanPath, content: entry.content };
-    }),
-  );
+  if (entries.length === 0) {
+    return new Uint8Array([
+      0x50, 0x4b, 0x05, 0x06,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0,
+    ]);
+  }
+  return buildZip(entries.map((entry) => ({ path: entry.path, content: entry.content })));
 }
 
 function resolveApprovedTarget(client: string): BundleTarget {
