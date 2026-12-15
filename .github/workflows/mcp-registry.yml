@@ -56,6 +56,30 @@ jobs:
       - name: Validate server.json
         run: ./mcp-publisher validate
 
+      - name: Check if server.json version is already published
+        id: version_check
+        run: |
+          set -euo pipefail
+          node --input-type=module - <<'JS' >> "$GITHUB_OUTPUT"
+          import fs from "node:fs";
+          const pkg = JSON.parse(fs.readFileSync("server.json", "utf8"));
+          const name = String(pkg.name || "");
+          const version = String(pkg.version || "");
+          const url = `https://registry.modelcontextprotocol.io/v0.1/servers/${encodeURIComponent(name)}/versions/${encodeURIComponent(version)}`;
+          try {
+            const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+            if (res.status === 200) {
+              console.log("already_published=true");
+              const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+              if (summaryPath) {
+                fs.appendFileSync(summaryPath, `Registry version \`${name}@${version}\` is already live; skipping duplicate publish.\n`, "utf8");
+              }
+              process.exit(0);
+            }
+          } catch {}
+          console.log("already_published=false");
+          JS
+
       - name: Probe live MCP endpoint
         id: probe
         run: |
@@ -94,7 +118,7 @@ jobs:
           JS
 
       - name: Publish to MCP Registry via GitHub OIDC
-        if: (github.ref == 'refs/heads/main' || github.event_name == 'release') && steps.probe.outputs.live == 'true'
+        if: (github.ref == 'refs/heads/main' || github.event_name == 'release') && steps.probe.outputs.live == 'true' && steps.version_check.outputs.already_published != 'true'
         run: |
           set -euo pipefail
           ./mcp-publisher login github-oidc
