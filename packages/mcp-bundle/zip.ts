@@ -1,6 +1,8 @@
-// Zero-dependency stored ZIP builder and AI Desktop client configuration generator.
+// Deterministic stored/deflated ZIP builder via @colorado-startups/character-kit/pack
+// and AI Desktop client configuration generator.
 // Derives client metadata from @colorado-startups/character-kit/registry while enforcing Resourzeus policy.
 
+import { buildZip } from "@colorado-startups/character-kit/pack";
 import {
   AI_CLIENTS,
   PRC_BLOCKED_DOMAINS,
@@ -65,103 +67,18 @@ export interface ZipEntryInput {
   content: string | Uint8Array;
 }
 
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
-  for (let i = 0; i < 256; i += 1) {
-    let c = i;
-    for (let j = 0; j < 8; j += 1) {
-      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    }
-    table[i] = c >>> 0;
-  }
-  return table;
-})();
-
-function crc32(data: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (const byte of data) {
-    crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
 export function buildStoredZip(entries: readonly ZipEntryInput[]): Uint8Array {
-  const encoder = new TextEncoder();
-  const localChunks: Uint8Array[] = [];
-  const centralChunks: Uint8Array[] = [];
-  let offset = 0;
-
-  for (const entry of entries) {
-    const cleanPath = entry.path.replace(/^\/+/, "");
-    if (!cleanPath || cleanPath.includes("..") || cleanPath.includes("\\")) {
-      throw new Error(`Unsafe ZIP entry path: ${entry.path}`);
-    }
-    const nameBytes = encoder.encode(cleanPath);
-    const dataBytes = typeof entry.content === "string" ? encoder.encode(entry.content) : entry.content;
-    const sum = crc32(dataBytes);
-
-    const local = new ArrayBuffer(30 + nameBytes.length);
-    const lv = new DataView(local);
-    lv.setUint32(0, 0x04034b50, true);
-    lv.setUint16(4, 20, true);
-    lv.setUint16(6, 0x0800, true);
-    lv.setUint16(8, 0, true);
-    lv.setUint16(10, 0, true);
-    lv.setUint16(12, 0x5421, true);
-    lv.setUint32(14, sum, true);
-    lv.setUint32(18, dataBytes.length, true);
-    lv.setUint32(22, dataBytes.length, true);
-    lv.setUint16(26, nameBytes.length, true);
-    lv.setUint16(28, 0, true);
-    new Uint8Array(local).set(nameBytes, 30);
-
-    localChunks.push(new Uint8Array(local), dataBytes);
-
-    const central = new ArrayBuffer(46 + nameBytes.length);
-    const cv = new DataView(central);
-    cv.setUint32(0, 0x02014b50, true);
-    cv.setUint16(4, 20, true);
-    cv.setUint16(6, 20, true);
-    cv.setUint16(8, 0x0800, true);
-    cv.setUint16(10, 0, true);
-    cv.setUint16(12, 0, true);
-    cv.setUint16(14, 0x5421, true);
-    cv.setUint32(16, sum, true);
-    cv.setUint32(20, dataBytes.length, true);
-    cv.setUint32(24, dataBytes.length, true);
-    cv.setUint16(28, nameBytes.length, true);
-    cv.setUint16(30, 0, true);
-    cv.setUint16(32, 0, true);
-    cv.setUint16(34, 0, true);
-    cv.setUint16(36, 0, true);
-    cv.setUint32(38, 0, true);
-    cv.setUint32(42, offset, true);
-    new Uint8Array(central).set(nameBytes, 46);
-
-    centralChunks.push(new Uint8Array(central));
-    offset += 30 + nameBytes.length + dataBytes.length;
+  if (entries.length === 0) {
+    return new Uint8Array([
+      0x50, 0x4b, 0x05, 0x06,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0, 0, 0,
+      0, 0,
+    ]);
   }
-
-  const centralSize = centralChunks.reduce((acc, c) => acc + c.length, 0);
-  const end = new ArrayBuffer(22);
-  const ev = new DataView(end);
-  ev.setUint32(0, 0x06054b50, true);
-  ev.setUint16(4, 0, true);
-  ev.setUint16(6, 0, true);
-  ev.setUint16(8, entries.length, true);
-  ev.setUint16(10, entries.length, true);
-  ev.setUint32(12, centralSize, true);
-  ev.setUint32(16, offset, true);
-  ev.setUint16(20, 0, true);
-
-  const total = offset + centralSize + 22;
-  const out = new Uint8Array(total);
-  let cursor = 0;
-  for (const chunk of [...localChunks, ...centralChunks, new Uint8Array(end)]) {
-    out.set(chunk, cursor);
-    cursor += chunk.length;
-  }
-  return out;
+  return buildZip(entries.map((entry) => ({ path: entry.path, content: entry.content })));
 }
 
 function resolveApprovedTarget(client: string): BundleTarget {

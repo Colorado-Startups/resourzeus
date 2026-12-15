@@ -1,9 +1,29 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { APPROVED_AI_CLIENTS, assertApprovedClient, buildAiClientZip, renderClientEntries } from "../zip.ts";
+import { inflateRawSync } from "node:zlib";
+import { APPROVED_AI_CLIENTS, assertApprovedClient, buildAiClientZip, buildStoredZip, renderClientEntries } from "../zip.ts";
+
+function unzipEntries(bytes: Uint8Array): Map<string, string> {
+  const buf = Buffer.from(bytes);
+  const out = new Map<string, string>();
+  let pos = 0;
+  while (pos + 30 <= buf.length && buf.readUInt32LE(pos) === 0x04034b50) {
+    const method = buf.readUInt16LE(pos + 8);
+    const compSize = buf.readUInt32LE(pos + 18);
+    const nameLen = buf.readUInt16LE(pos + 26);
+    const extraLen = buf.readUInt16LE(pos + 28);
+    const name = buf.subarray(pos + 30, pos + 30 + nameLen).toString("utf8");
+    const dataStart = pos + 30 + nameLen + extraLen;
+    const raw = buf.subarray(dataStart, dataStart + compSize);
+    const payload = method === 8 ? inflateRawSync(raw) : raw;
+    out.set(name, payload.toString("utf8"));
+    pos = dataStart + compSize;
+  }
+  return out;
+}
 
 describe("packages/mcp-bundle", () => {
-  it("builds a valid stored ZIP across all approved AI clients plus .agents SKILL.md", () => {
+  it("builds a valid ZIP via character-kit/pack across all approved AI clients plus .agents SKILL.md", () => {
     const { entries, zipBytes } = buildAiClientZip({
       serverName: "resourzeus-demo",
       mcpUrl: "https://resourzeus-demo.coloradostartups.workers.dev/mcp",
@@ -50,6 +70,22 @@ describe("packages/mcp-bundle", () => {
         },
       },
     });
+
+    const unpacked = unzipEntries(zipBytes);
+    assert.equal(unpacked.size, entries.length);
+    assert.equal(unpacked.get(".agents/skills/resourzeus/SKILL.md"), String(entries.find((e) => e.path === ".agents/skills/resourzeus/SKILL.md")?.content));
+    assert.equal(unpacked.get("clients/claude-code/.mcp.json"), String(claudeCode.content));
+
+    const emptyZip = buildStoredZip([]);
+    assert.equal(emptyZip.byteLength, 22);
+    assert.equal(emptyZip[0], 0x50);
+    assert.equal(emptyZip[1], 0x4b);
+    assert.equal(emptyZip[2], 0x05);
+    assert.equal(emptyZip[3], 0x06);
+
+    assert.throws(() => buildStoredZip([{ path: "/etc/passwd", content: "x" }]));
+    assert.throws(() => buildStoredZip([{ path: "../escape.txt", content: "x" }]));
+    assert.doesNotThrow(() => buildStoredZip([{ path: "a..b.txt", content: "ok" }]));
   });
 
   it("rejects every disallowed AI client and provider", () => {
