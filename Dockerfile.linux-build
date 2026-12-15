@@ -3,6 +3,7 @@ FROM ubuntu:22.04
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV APPIMAGE_EXTRACT_AND_RUN=1
+ENV NO_STRIP=true
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
   ca-certificates \
