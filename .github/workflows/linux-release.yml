@@ -18,7 +18,15 @@ concurrency:
 
 jobs:
   linux-bundle:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -38,22 +46,90 @@ jobs:
           npm run build
 
       - name: Build Ubuntu 22.04 container image for GLIBC compatibility
-        run: docker build -f Dockerfile.linux-build -t resourzeus-linux-builder .
+        run: docker build -f Dockerfile.linux-build -t "resourzeus-linux-builder-${{ matrix.arch }}" .
 
-      - name: Extract AppImage, Deb, and Cargo.lock artifacts
+      - name: Extract AppImage, Deb, Checksums, and Cargo.lock artifacts
         run: |
-          mkdir -p dist-linux
-          cid=$(docker create resourzeus-linux-builder)
+          set -euo pipefail
+          mkdir -p dist-linux/out
+          cid=$(docker create "resourzeus-linux-builder-${{ matrix.arch }}")
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
           docker cp "$cid:/workspace/desktop/src-tauri/target/release/bundle" dist-linux/bundle
-          docker cp "$cid:/workspace/desktop/src-tauri/Cargo.lock" dist-linux/Cargo.lock
-          docker rm "$cid"
-          ls -la dist-linux/bundle/appimage/ dist-linux/bundle/deb/
+          docker cp "$cid:/workspace/desktop/src-tauri/Cargo.lock" "dist-linux/out/Cargo-${{ matrix.arch }}.lock"
+          find dist-linux/bundle/appimage -maxdepth 2 -type f -name '*.AppImage' ! -name 'linuxdeploy*.AppImage' ! -name 'appimagetool*.AppImage' -exec cp -v {} dist-linux/out/ \;
+          find dist-linux/bundle/deb -maxdepth 2 -type f -name '*.deb' -exec cp -v {} dist-linux/out/ \;
+          test -n "$(find dist-linux/out -maxdepth 1 -name '*.AppImage' -print -quit)"
+          test -n "$(find dist-linux/out -maxdepth 1 -name '*.deb' -print -quit)"
+          (cd dist-linux/out && sha256sum -- *.AppImage *.deb > "SHA256SUMS-${{ matrix.arch }}.txt")
+          cat "dist-linux/out/SHA256SUMS-${{ matrix.arch }}.txt"
+          ls -la dist-linux/out/
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: resourzeus-linux-bundles
-          path: |
-            dist-linux/bundle/appimage/*.AppImage
-            dist-linux/bundle/deb/*.deb
-            dist-linux/Cargo.lock
+          name: resourzeus-linux-bundles-${{ matrix.arch }}
+          path: dist-linux/out/
+          if-no-files-found: error
           retention-days: 30
+
+  release-assets:
+    needs: linux-bundle
+    if: github.event_name == 'release'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: resourzeus-linux-bundles-*
+          path: release-assets
+          merge-multiple: false
+
+      - name: Combine checksums and upload missing release assets safely
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p upload-stage
+          while IFS= read -r -d '' f; do
+            dest="upload-stage/$(basename "$f")"
+            if [ -e "$dest" ]; then
+              echo "::error::Duplicate release bundle filename across architectures: $(basename "$f")"
+              exit 1
+            fi
+            cp -- "$f" "$dest"
+          done < <(find release-assets -type f \( -name '*.AppImage' -o -name '*.deb' \) -print0)
+          cat release-assets/*/SHA256SUMS-*.txt > upload-stage/SHA256SUMS
+          cd upload-stage
+          shopt -s nullglob
+          assets=( *.AppImage *.deb SHA256SUMS )
+          if [ "${#assets[@]}" -eq 0 ]; then
+            echo "::error::No Linux release assets found for $TAG"
+            exit 1
+          fi
+          existing="$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets[] | "\(.id)\t\(.name)\t\(.state)\t\(.digest // "")"')"
+          to_upload=()
+          for f in "${assets[@]}"; do
+            local_digest="sha256:$(sha256sum "$f" | awk '{print $1}')"
+            asset_row="$(printf '%s\n' "$existing" | awk -F'\t' -v n="$f" '$2 == n { print; exit }')"
+            if [ -n "$asset_row" ]; then
+              IFS=$'\t' read -r asset_id _ asset_state asset_digest <<< "$asset_row"
+              if [ "$asset_state" = "starter" ]; then
+                echo "Deleting incomplete starter asset $f (id=$asset_id) before re-uploading."
+                gh api -X DELETE "repos/$REPO/releases/assets/$asset_id"
+                to_upload+=("$f")
+              elif [ "$asset_digest" = "$local_digest" ]; then
+                echo "Skipping already-uploaded identical asset: $f ($local_digest)"
+              else
+                echo "::error::Release asset $f already exists on $TAG with state='$asset_state' digest='${asset_digest:-unknown}' (expected '$local_digest'); refusing to overwrite."
+                exit 1
+              fi
+            else
+              to_upload+=("$f")
+            fi
+          done
+          if [ "${#to_upload[@]}" -gt 0 ]; then
+            gh release upload "$TAG" "${to_upload[@]}" --repo "$REPO"
+          fi

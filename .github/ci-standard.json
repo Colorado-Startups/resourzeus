@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "exceptions": {
+    "linux-release.yml/linux-bundle": {
+      "rules": [
+        "runner"
+      ],
+      "why": "Builds Ubuntu 22.04 Docker .AppImage and .deb bundles across amd64 (ubuntu-24.04) and arm64 (ubuntu-24.04-arm)."
+    }
+  }
+}
