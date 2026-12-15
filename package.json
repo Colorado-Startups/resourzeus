@@ -1,6 +1,6 @@
 {
   "name": "resourzeus",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Resourzeus: topic-agnostic exhaustive resource directory engine, Atlas Mastery HUD, Cloudflare Static Assets + /mcp, and free Linux desktop app.",
   "license": "Apache-2.0",
   "type": "module",
@@ -25,7 +25,7 @@
     "check": "node packages/core/cli.ts check",
     "check:self-test": "node packages/core/cli.ts check --self-test",
     "build": "node packages/core/cli.ts build",
-    "deploy:production": "wrangler deploy --config worker/wrangler.jsonc --env production"
+    "deploy:production": "npm run build && wrangler deploy --config worker/wrangler.jsonc --env production"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

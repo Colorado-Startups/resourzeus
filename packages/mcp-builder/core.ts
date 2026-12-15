@@ -204,7 +204,7 @@ export async function handleBuilderRpc(
         capabilities: { tools: { listChanged: false } },
         serverInfo: {
           name: "resourzeus-builder",
-          version: "1.0.0",
+          version: "1.0.1",
           description: "Resourzeus local curation MCP server (Atlas gaps, harvest, freshness, client bundles).",
         },
       },
@@ -224,7 +224,7 @@ export async function handleBuilderRpc(
         _meta: {
           "io.modelcontextprotocol/serverInfo": {
             name: "resourzeus-builder",
-            version: "1.0.0",
+            version: "1.0.1",
             description: "Resourzeus local curation MCP server (Atlas gaps, harvest, freshness, client bundles).",
           },
         },
