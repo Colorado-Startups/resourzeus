@@ -361,7 +361,7 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
           capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
           serverInfo: {
             name: "resourzeus",
-            version: "1.0.0",
+            version: "1.0.1",
             description: bundle.attribution ?? "Resourzeus is an AI directory agent built with Colorado Startups.",
           },
         },
@@ -387,7 +387,7 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
           _meta: {
             "io.modelcontextprotocol/serverInfo": {
               name: "resourzeus",
-              version: "1.0.0",
+              version: "1.0.1",
               description: bundle.attribution ?? "Resourzeus is an AI directory agent built with Colorado Startups.",
             },
           },
