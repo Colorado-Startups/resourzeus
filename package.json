@@ -24,7 +24,8 @@
     "prepack": "tsc --noEmit false --outDir dist-bin",
     "check": "node packages/core/cli.ts check",
     "check:self-test": "node packages/core/cli.ts check --self-test",
-    "build": "node packages/core/cli.ts build"
+    "build": "node packages/core/cli.ts build",
+    "deploy:production": "wrangler deploy --config worker/wrangler.jsonc --env production"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
