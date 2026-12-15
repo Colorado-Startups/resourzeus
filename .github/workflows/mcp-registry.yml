@@ -64,8 +64,10 @@ jobs:
           import fs from "node:fs";
           import { isDeepStrictEqual } from "node:util";
           function normalizeServer(val, path = []) {
-            if (path.length >= 2 && path[0] === "_meta" && path[1] === "io.modelcontextprotocol.registry/publisher-provided") {
-              return val;
+            if (path.length === 2 && path[0] === "_meta" && path[1] === "io.modelcontextprotocol.registry/publisher-provided") {
+              return val === null || (typeof val === "object" && !Array.isArray(val) && Object.keys(val).length === 0)
+                ? undefined
+                : val;
             }
             if (Array.isArray(val)) {
               const items = val
@@ -77,14 +79,13 @@ jobs:
               const out = {};
               for (const [key, raw] of Object.entries(val)) {
                 const next = normalizeServer(raw, [...path, key]);
-                const omitEmpty =
-                  path.length > 0 &&
-                  (next === undefined || next === null || next === "" || next === false);
-                if (!omitEmpty && next !== undefined) {
+                const omitEmpty = next === undefined || next === null || next === "" || next === false;
+                if (!omitEmpty) {
                   out[key] = next;
                 }
               }
-              return path.length > 0 && Object.keys(out).length === 0 ? undefined : out;
+              const isVariableEntry = path.length >= 2 && path[path.length - 2] === "variables";
+              return path.length > 0 && !isVariableEntry && Object.keys(out).length === 0 ? undefined : out;
             }
             return val;
           }
