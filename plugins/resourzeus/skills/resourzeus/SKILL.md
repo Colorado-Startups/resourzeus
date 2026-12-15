@@ -5,7 +5,7 @@ description: Query and curate verified Resourzeus community resource directories
 
 # Resourzeus Directory Skill
 
-Use the `resourzeus-demo` (or customer site) MCP endpoint to look up verified community organizations, funding programs, mentors, and regional support listings:
+Use the `resourzeus` (`https://resourzeus.coloradostartups.org/mcp` or customer site) MCP endpoint to look up verified community organizations, funding programs, mentors, and regional support listings:
 
 - `search_resources` for filtered keyword lookups across categories, stages, and regions.
 - `guided_path` to assemble a stage-ordered roadmap for a founder or community member.
