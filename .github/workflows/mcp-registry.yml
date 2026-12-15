@@ -62,21 +62,34 @@ jobs:
           set -euo pipefail
           node --input-type=module - <<'JS' >> "$GITHUB_OUTPUT"
           import fs from "node:fs";
+          import { isDeepStrictEqual } from "node:util";
           const pkg = JSON.parse(fs.readFileSync("server.json", "utf8"));
           const name = String(pkg.name || "");
           const version = String(pkg.version || "");
           const url = `https://registry.modelcontextprotocol.io/v0.1/servers/${encodeURIComponent(name)}/versions/${encodeURIComponent(version)}`;
+          let live = null;
           try {
             const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
             if (res.status === 200) {
+              live = await res.json();
+            } else if (res.status !== 404) {
+              console.error(`Registry lookup returned HTTP ${res.status} for ${name}@${version}`);
+            }
+          } catch (err) {
+            console.error(`Registry lookup failed for ${name}@${version}:`, err instanceof Error ? err.message : err);
+          }
+          if (live !== null) {
+            if (isDeepStrictEqual(pkg, live?.server)) {
               console.log("already_published=true");
               const summaryPath = process.env.GITHUB_STEP_SUMMARY;
               if (summaryPath) {
-                fs.appendFileSync(summaryPath, `Registry version \`${name}@${version}\` is already live; skipping duplicate publish.\n`, "utf8");
+                fs.appendFileSync(summaryPath, `Registry version \`${name}@${version}\` matches server.json; skipping duplicate publish.\n`, "utf8");
               }
               process.exit(0);
             }
-          } catch {}
+            console.error(`::error::Registry version ${name}@${version} is already live with different metadata; bump server.json version to publish changes.`);
+            process.exit(1);
+          }
           console.log("already_published=false");
           JS
 
