@@ -63,6 +63,31 @@ jobs:
           node --input-type=module - <<'JS' >> "$GITHUB_OUTPUT"
           import fs from "node:fs";
           import { isDeepStrictEqual } from "node:util";
+          function normalizeServer(val, path = []) {
+            if (path.length >= 2 && path[0] === "_meta" && path[1] === "io.modelcontextprotocol.registry/publisher-provided") {
+              return val;
+            }
+            if (Array.isArray(val)) {
+              const items = val
+                .map((item, idx) => normalizeServer(item, [...path, String(idx)]))
+                .filter((item) => item !== undefined);
+              return path.length > 0 && items.length === 0 ? undefined : items;
+            }
+            if (val !== null && typeof val === "object") {
+              const out = {};
+              for (const [key, raw] of Object.entries(val)) {
+                const next = normalizeServer(raw, [...path, key]);
+                const omitEmpty =
+                  path.length > 0 &&
+                  (next === undefined || next === null || next === "" || next === false);
+                if (!omitEmpty && next !== undefined) {
+                  out[key] = next;
+                }
+              }
+              return path.length > 0 && Object.keys(out).length === 0 ? undefined : out;
+            }
+            return val;
+          }
           const pkg = JSON.parse(fs.readFileSync("server.json", "utf8"));
           const name = String(pkg.name || "");
           const version = String(pkg.version || "");
@@ -76,10 +101,10 @@ jobs:
               console.error(`Registry lookup returned HTTP ${res.status} for ${name}@${version}`);
             }
           } catch (err) {
-            console.error(`Registry lookup failed for ${name}@${version}:`, err instanceof Error ? err.message : err);
+            console.error(`Registry lookup failed for ${name}@${version}: ${err instanceof Error ? err.message : String(err)}`);
           }
           if (live !== null) {
-            if (isDeepStrictEqual(pkg, live?.server)) {
+            if (isDeepStrictEqual(normalizeServer(pkg), normalizeServer(live?.server))) {
               console.log("already_published=true");
               const summaryPath = process.env.GITHUB_STEP_SUMMARY;
               if (summaryPath) {
