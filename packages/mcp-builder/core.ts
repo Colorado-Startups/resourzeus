@@ -390,7 +390,7 @@ export async function handleBuilderRpc(
       const mcpUrl =
         typeof args.mcp_url === "string" && args.mcp_url.trim()
           ? args.mcp_url.trim()
-          : `${(config.public_url ?? "https://resourzeus-demo.coloradostartups.workers.dev").replace(/\/+$/, "")}/mcp`;
+          : `${(config.public_url ?? "https://resourzeus.coloradostartups.org").replace(/\/+$/, "")}/mcp`;
       const clients = Array.isArray(args.clients) ? args.clients.map(String) : [...APPROVED_AI_CLIENTS];
       const { entries, zipBytes } = buildAiClientZip({
         serverName: config.name.toLowerCase().replace(/[^a-z0-9-]+/g, "-"),

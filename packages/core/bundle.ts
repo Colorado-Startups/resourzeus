@@ -589,7 +589,7 @@ export function buildDirectory(options: {
       ].join("\n"),
       "utf8",
     );
-    const origin = (options.siteOrigin ?? config.public_url ?? "https://resourzeus-demo.coloradostartups.workers.dev").replace(
+    const origin = (options.siteOrigin ?? config.public_url ?? "https://resourzeus.coloradostartups.org").replace(
       /\/+$/,
       "",
     );

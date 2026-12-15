@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "resourzeus-demo": {
+    "resourzeus": {
       "type": "http",
-      "url": "https://resourzeus-demo.coloradostartups.workers.dev/mcp"
+      "url": "https://resourzeus.coloradostartups.org/mcp"
     }
   }
 }

@@ -12,9 +12,9 @@ flowchart LR
 | --- | --- | --- |
 | Runtime Dependencies | `1` npm package (`@colorado-startups/character-kit` on `Node >= 24`) | Enforced |
 | Safety Gates | `16 / 16` deterministic self-tests | Enforced |
-| Buyer Monthly Edge Cost | `$0` (Static Assets + Free `/mcp` + GitHub Actions) | Live (`resourzeus-demo.coloradostartups.workers.dev`) |
+| Buyer Monthly Edge Cost | `$0` (Static Assets + Free `/mcp` + GitHub Actions) | Live (`resourzeus.coloradostartups.org`) |
 | Free Linux Desktop | [`v1.0.0`](https://github.com/Colorado-Startups/resourzeus/releases/tag/v1.0.0) (`.AppImage`, `.deb`, `SHA256SUMS`) | Published |
-| Claude MCP Directory | `https://resourzeus-demo.coloradostartups.workers.dev/mcp` | Submitted (`In review`, `0` annotation warnings) |
+| Claude MCP Directory | `https://resourzeus.coloradostartups.org/mcp` | Custom domain (`1.0.1`, `0` annotation warnings) |
 
 - [Architecture](Architecture.md)
 - [Atlas Mastery Gamification](Atlas-Mastery.md)

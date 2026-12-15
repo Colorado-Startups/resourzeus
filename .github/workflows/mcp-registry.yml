@@ -124,7 +124,7 @@ jobs:
         run: |
           set -euo pipefail
           node --input-type=module - <<'JS' >> "$GITHUB_OUTPUT"
-          const url = "https://resourzeus-demo.coloradostartups.workers.dev/mcp";
+          const url = "https://resourzeus.coloradostartups.org/mcp";
           try {
             const res = await fetch(url, {
               method: "POST",
