@@ -109,16 +109,21 @@ jobs:
             echo "::error::No Linux release assets found for $TAG"
             exit 1
           fi
-          existing="$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets[] | "\(.name)\t\(.digest // "")"')"
+          existing="$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets[] | "\(.id)\t\(.name)\t\(.state)\t\(.digest // "")"')"
           to_upload=()
           for f in "${assets[@]}"; do
             local_digest="sha256:$(sha256sum "$f" | awk '{print $1}')"
-            matched="$(printf '%s\n' "$existing" | awk -F'\t' -v n="$f" '$1 == n { print $2; found=1 } END { if (!found) exit 1 }' || true)"
-            if [ -n "$(printf '%s\n' "$existing" | awk -F'\t' -v n="$f" '$1 == n { print $1 }')" ]; then
-              if [ "$matched" = "$local_digest" ]; then
+            asset_row="$(printf '%s\n' "$existing" | awk -F'\t' -v n="$f" '$2 == n { print; exit }')"
+            if [ -n "$asset_row" ]; then
+              IFS=$'\t' read -r asset_id _ asset_state asset_digest <<< "$asset_row"
+              if [ "$asset_state" = "starter" ]; then
+                echo "Deleting incomplete starter asset $f (id=$asset_id) before re-uploading."
+                gh api -X DELETE "repos/$REPO/releases/assets/$asset_id"
+                to_upload+=("$f")
+              elif [ "$asset_digest" = "$local_digest" ]; then
                 echo "Skipping already-uploaded identical asset: $f ($local_digest)"
               else
-                echo "::error::Release asset $f already exists on $TAG with digest '${matched:-unknown}' (expected '$local_digest'); aborting without clobbering."
+                echo "::error::Release asset $f already exists on $TAG with state='$asset_state' digest='${asset_digest:-unknown}' (expected '$local_digest'); refusing to overwrite."
                 exit 1
               fi
             else
