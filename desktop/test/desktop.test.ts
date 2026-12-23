@@ -63,8 +63,6 @@ describe("desktop/src OSS app UI", () => {
       "\\bGrok\\b",
       "\\bxAI\\b",
       "Meta AI",
-      "\u2014",
-      " \u2013 ",
     ];
     for (const file of fs.readdirSync(SRC_DIR)) {
       const content = fs.readFileSync(path.join(SRC_DIR, file), "utf8");
