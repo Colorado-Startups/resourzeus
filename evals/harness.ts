@@ -1,4 +1,4 @@
-// Core evaluation harness: runs the 40-prompt $0 fixture benchmark, 16 corpus poison checks,
+// Core evaluation harness: runs the 70-prompt $0 fixture benchmark, 28 corpus poison checks,
 // zero-network live dry-run planner, and opt-in live /mcp evaluator.
 
 import fs from "node:fs";

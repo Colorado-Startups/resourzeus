@@ -151,8 +151,23 @@ export function validateTaxonomy(taxonomy: TaxonomyDoc): string[] {
   if (new Set(order).size !== categories.length || order.some((c) => !categories.includes(c))) {
     errors.push("taxonomy.category_order must contain each category exactly once");
   }
-  if (Object.keys(taxonomy.stages ?? {}).length === 0) errors.push("taxonomy.stages must not be empty");
-  if (Object.keys(taxonomy.regions ?? {}).length === 0) errors.push("taxonomy.regions must not be empty");
+  const stages = Object.entries(taxonomy.stages ?? {});
+  if (stages.length === 0) errors.push("taxonomy.stages must not be empty");
+  for (const [stageKey, spec] of stages) {
+    if (Object.keys(spec?.substages ?? {}).length === 0) {
+      errors.push(`taxonomy.stages.${stageKey}.substages must not be empty`);
+    }
+  }
+  const regions = Object.entries(taxonomy.regions ?? {});
+  if (regions.length === 0) errors.push("taxonomy.regions must not be empty");
+  for (const [regionKey, spec] of regions) {
+    if (!Array.isArray(spec?.cities) || spec.cities.length === 0) {
+      errors.push(`taxonomy.regions.${regionKey}.cities must not be empty`);
+    }
+  }
+  if (taxonomy.default_category && !categories.includes(taxonomy.default_category)) {
+    errors.push(`taxonomy.default_category ${JSON.stringify(taxonomy.default_category)} is not in taxonomy.categories`);
+  }
   return errors;
 }
 

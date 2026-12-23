@@ -1,0 +1,77 @@
+{
+  "schema": "colorado-startups.resources.taxonomy/v1",
+  "topic": "grants",
+  "categories": {
+    "federal-grants": {
+      "label": "Federal & SBIR/STTR Grants",
+      "summary": "Federal innovation awards, SBIR/STTR solicitations, and research grants.",
+      "match": {
+        "types": ["government"],
+        "substages": ["federal"],
+        "tags": ["federal", "sbir", "sttr"],
+        "keywords": ["federal", "sbir", "sttr", "nsf", "doe"]
+      }
+    },
+    "state-and-local-grants": {
+      "label": "State & Municipal Grants",
+      "summary": "State economic development, workforce, and municipal grant programs.",
+      "match": {
+        "substages": ["state-local"],
+        "tags": ["state-grant", "municipal", "workforce"],
+        "keywords": ["state grant", "economic development", "municipal grant", "workforce"]
+      }
+    },
+    "foundation-grants": {
+      "label": "Foundation & Civic Awards",
+      "summary": "Philanthropic foundations, fellowships, and community impact grants.",
+      "match": {
+        "types": ["nonprofit", "investor"],
+        "substages": ["foundation"],
+        "tags": ["foundation", "impact", "fellowship"],
+        "keywords": ["foundation", "fellowship", "community grant", "impact"]
+      }
+    },
+    "grant-readiness": {
+      "label": "Grant Readiness & Writers",
+      "summary": "Proposal clinics, grant writing support, compliance, and technical assistance.",
+      "match": {
+        "types": ["education", "service-provider", "university", "tool"],
+        "substages": ["readiness"],
+        "tags": ["grant-writing", "technical-assistance", "compliance"],
+        "keywords": ["proposal", "grant writing", "technical assistance", "readiness"]
+      }
+    }
+  },
+  "category_priority": ["federal-grants", "state-and-local-grants", "foundation-grants", "grant-readiness"],
+  "default_category": "federal-grants",
+  "match_mode": "substage-first",
+  "category_order": ["federal-grants", "state-and-local-grants", "foundation-grants", "grant-readiness"],
+  "stages": {
+    "idea": {
+      "label": "Prepare",
+      "substages": { "readiness": "Readiness", "state-local": "State & Local" }
+    },
+    "launch": {
+      "label": "Apply",
+      "substages": { "federal": "Federal", "state-local": "State & Local", "foundation": "Foundation" }
+    },
+    "growth": {
+      "label": "Scale Awards",
+      "substages": { "federal": "Federal", "foundation": "Foundation" }
+    },
+    "support": {
+      "label": "Manage & Renew",
+      "substages": { "readiness": "Readiness", "state-local": "State & Local" }
+    }
+  },
+  "regions": {
+    "local-hubs": { "label": "Local Hubs", "cities": ["Denver", "Boulder", "Fort Collins", "Colorado Springs"], "corridor": "local" },
+    "statewide": { "label": "Statewide", "cities": ["statewide"], "corridor": "statewide" },
+    "national": { "label": "National / Federal", "cities": ["national"], "corridor": "national" }
+  },
+  "corridors": {
+    "local": { "label": "Local Corridor", "geography": "Municipal and regional grant offices" },
+    "statewide": { "label": "Statewide", "geography": "Statewide programs and matching funds" },
+    "national": { "label": "National", "geography": "Federal agencies and national foundations" }
+  }
+}

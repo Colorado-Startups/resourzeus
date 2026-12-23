@@ -1,4 +1,5 @@
 - [Home](Home.md)
+- [Starter Pack Gallery](Starter-Packs.md)
 - [Architecture](Architecture.md)
 - [Atlas Mastery](Atlas-Mastery.md)
 - [Dual MCP Verification](MCP-Verification.md)

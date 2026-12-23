@@ -12,7 +12,7 @@ Open-source topic-agnostic exhaustive resource directory engine, **Atlas Mastery
 
 ```mermaid
 flowchart LR
-  YAML["1. Topic Pack + YAML Corpus<br/>(Startups · Investors · Sponsors · Custom)"] --> TS["2. Pure Erasable TS Core<br/>(16 Safety Gates + Atlas Engine)"]
+  YAML["1. Topic Pack + YAML Corpus<br/>(Startups · Investors · Sponsors · Custom · Civic · Nonprofits · Grants)"] --> TS["2. Pure Erasable TS Core<br/>(16 Safety Gates + Atlas Engine)"]
   TS --> CDN["3. Cloudflare Static Assets<br/>(Unlimited $0 CDN: HTML, JSON, AI.md)"]
   TS --> MCP["Stateless /mcp Worker<br/>(run_worker_first: /mcp)"]
   MCP --> AI["Approved AI Clients<br/>(@colorado-startups/character-kit + Setup ZIP)"]
