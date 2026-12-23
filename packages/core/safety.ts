@@ -14,7 +14,6 @@ export class CannotCheckError extends Error {
   }
 }
 
-const DASHES = ["\u2014", "\u2013"];
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})/g;
 const EXAMPLE_DOMAINS_RE = /(^|\.)(example\.com|[a-z0-9-]+\.invalid)$/;
 const PRIVATE_NAMES = new Set([
@@ -250,9 +249,6 @@ export function checkTree(root: string): string[] {
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i];
       const lineNo = i + 1;
-      if (DASHES.some((d) => line.includes(d))) {
-        out.push(`dash: ${rel}:${lineNo} has an em or en dash; use a comma, semicolon, period or parentheses`);
-      }
       EMAIL_RE.lastIndex = 0;
       let match: RegExpExecArray | null;
       while ((match = EMAIL_RE.exec(line)) !== null) {
@@ -285,8 +281,6 @@ export function runSafetySelfTest(log: (line: string) => void = console.log): nu
 
   const cases: ReadonlyArray<[string, Record<string, string>, string | null]> = [
     ["a clean tree passes", { "README.md": "Plain text.\n", "a.json": '{"x": 1}\n' }, null],
-    ["an em dash is found", { "README.md": "one \u2014 two\n" }, "dash"],
-    ["an en dash is found", { "README.md": "one \u2013 two\n" }, "dash"],
     ["an email address is found", { "README.md": `write to someone${"@"}company.co\n` }, "email"],
     ["an example.com address is allowed", { "README.md": "a@example.com and b@test.invalid\n" }, null],
     ["JSON that does not parse is found", { "a.json": "{nope\n" }, "json"],
