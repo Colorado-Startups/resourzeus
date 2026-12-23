@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-  PACK["Topic Pack<br/>(Startups · Investors · Sponsors · Custom)"] --> CORE["Pure TS Core<br/>(16 Safety Gates + Atlas Engine)"]
+  PACK["Topic Pack<br/>(Startups · Investors · Sponsors · Custom · Civic · Nonprofits · Grants)"] --> CORE["Pure TS Core<br/>(16 Safety Gates + Atlas Engine)"]
   CORE --> CDN["Cloudflare Static Assets<br/>(Unlimited $0 CDN + <= 15 KB JS)"]
   CORE --> MCP["Stateless /mcp Worker<br/>(Dual-Spec MCP + 6 Annotated Tools)"]
   MCP --> AI["Approved AI Clients<br/>(@colorado-startups/character-kit Registry + Setup ZIP)"]
@@ -15,8 +15,10 @@ flowchart LR
 | Buyer Monthly Edge Cost | `$0` (Static Assets + Free `/mcp` + GitHub Actions) | Live (`resourzeus.coloradostartups.org`) |
 | Free Linux Desktop | [`v1.0.0`](https://github.com/Colorado-Startups/resourzeus/releases/tag/v1.0.0) (`.AppImage`, `.deb`, `SHA256SUMS`) | Published |
 | Claude MCP Directory | `https://resourzeus.coloradostartups.org/mcp` | Custom domain (`1.0.1`, `0` annotation warnings) |
-| 40-Prompt Eval Harness | `40` prompts x `4` packs, `0` leaks, `16 / 16` poison blocked | Enforced (`$0` fixture + live dry-run) |
+| Starter Pack Gallery | `7` validated schemas (`startups`, `investors`, `sponsors`, `custom`, `civic`, `nonprofits`, `grants`) | Enforced (`cli.ts packs`) |
+| 70-Prompt Eval Harness | `70` prompts x `7` packs, `0` leaks, `28 / 28` poison blocked | Enforced (`$0` fixture + live dry-run) |
 
+- [Starter Pack Gallery](Starter-Packs.md)
 - [Architecture](Architecture.md)
 - [Atlas Mastery Gamification](Atlas-Mastery.md)
 - [Dual MCP Verification](MCP-Verification.md)

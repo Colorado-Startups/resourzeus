@@ -1,0 +1,78 @@
+{
+  "schema": "colorado-startups.resources.taxonomy/v1",
+  "topic": "civic",
+  "categories": {
+    "public-services": {
+      "label": "Public Services",
+      "summary": "Municipal departments, libraries, transit, and core city services.",
+      "match": {
+        "types": ["government"],
+        "substages": ["services"],
+        "tags": ["municipal", "public-service", "library"],
+        "keywords": ["municipal", "city hall", "library", "transit"]
+      }
+    },
+    "open-data-and-tech": {
+      "label": "Open Data & Civic Tech",
+      "summary": "Public datasets, GIS portals, and open-source civic tools.",
+      "match": {
+        "types": ["tool", "education"],
+        "substages": ["open-data"],
+        "tags": ["open-data", "civic-tech", "gis"],
+        "keywords": ["open data", "gis", "portal", "civic tech"]
+      }
+    },
+    "boards-and-engagement": {
+      "label": "Boards & Engagement",
+      "summary": "Town halls, public hearings, councils, and advisory boards.",
+      "match": {
+        "types": ["community", "event"],
+        "substages": ["engagement"],
+        "tags": ["council", "hearing", "board"],
+        "keywords": ["town hall", "council", "hearing", "advisory board"]
+      }
+    },
+    "legal-and-voter-access": {
+      "label": "Legal & Voter Access",
+      "summary": "Voter information, public records portals, and legal aid.",
+      "match": {
+        "types": ["service-provider", "nonprofit"],
+        "substages": ["access"],
+        "tags": ["voting", "records", "legal-aid"],
+        "keywords": ["voter", "election", "public records", "legal aid"]
+      }
+    }
+  },
+  "category_priority": ["open-data-and-tech", "legal-and-voter-access", "boards-and-engagement", "public-services"],
+  "default_category": "public-services",
+  "match_mode": "substage-first",
+  "category_order": ["public-services", "open-data-and-tech", "boards-and-engagement", "legal-and-voter-access"],
+  "stages": {
+    "idea": {
+      "label": "Explore",
+      "substages": { "services": "Services", "open-data": "Open Data" }
+    },
+    "launch": {
+      "label": "Participate",
+      "substages": { "engagement": "Engagement", "access": "Access" }
+    },
+    "growth": {
+      "label": "Collaborate",
+      "substages": { "open-data": "Open Data", "engagement": "Engagement" }
+    },
+    "support": {
+      "label": "Ongoing",
+      "substages": { "services": "Services", "access": "Access" }
+    }
+  },
+  "regions": {
+    "city-center": { "label": "City Center", "cities": ["Denver", "Aurora"], "corridor": "metro" },
+    "regional-counties": { "label": "Regional Counties", "cities": ["Boulder", "Colorado Springs", "Fort Collins"], "corridor": "regional" },
+    "statewide": { "label": "Statewide", "cities": ["statewide"], "corridor": "statewide" }
+  },
+  "corridors": {
+    "metro": { "label": "Metro Corridor", "geography": "Core municipal agencies and city centers" },
+    "regional": { "label": "Regional Corridor", "geography": "County seats and neighboring municipalities" },
+    "statewide": { "label": "Statewide", "geography": "Statewide civic agencies and online portals" }
+  }
+}

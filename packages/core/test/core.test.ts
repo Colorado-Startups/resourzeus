@@ -6,9 +6,10 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 import { buildAtlasReport, classifyRecordQuality, computeCoverageGrid } from "../atlas.ts";
-import { buildDirectory } from "../bundle.ts";
+import { buildDirectory, loadConfig } from "../bundle.ts";
 import { main as cliMain } from "../cli.ts";
 import { fetchPage, runHarvest } from "../harvest.ts";
+import { loadStarterPackCatalog, STARTER_PACK_IDS } from "../packs.ts";
 import { checkTree, detectPromptInjection, embeddedUrls, isPublicHttpUrl, runSafetySelfTest } from "../safety.ts";
 import { canonicalUrl, categoryFor, validateRecord, validateTaxonomy } from "../schema.ts";
 import { parseResourceYaml, ResourceFormatError, serializeResourceYaml } from "../yaml.ts";
@@ -63,8 +64,18 @@ describe("Resourzeus TS Core", () => {
     }
   });
 
-  it("validates all 4 starter packs and builds static assets <= 15 KB JS", () => {
-    for (const pack of ["startups", "investors", "sponsors", "custom"] as const) {
+  it("validates all 7 starter packs and builds static assets <= 15 KB JS", () => {
+    const diskPacks = fs
+      .readdirSync(PACKS_DIR)
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => name.replace(/\.json$/, ""))
+      .sort();
+    assert.deepEqual(diskPacks, [...STARTER_PACK_IDS].sort());
+
+    const catalog = loadStarterPackCatalog(PACKS_DIR);
+    assert.equal(catalog.length, STARTER_PACK_IDS.length);
+
+    for (const pack of STARTER_PACK_IDS) {
       const tax = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, `${pack}.json`), "utf8")) as TaxonomyDoc;
       assert.deepEqual(validateTaxonomy(tax), []);
 
@@ -73,6 +84,7 @@ describe("Resourzeus TS Core", () => {
         execFileSync("node", ["packages/core/cli.ts", "init", "--pack", pack, "--dir", tmp], {
           encoding: "utf8",
         });
+        assert.equal(loadConfig(tmp).topic, pack);
         const built = buildDirectory({ root: tmp, write: true });
         assert.equal(built.exitCode, 0);
         assert.equal(built.errors.length, 0);
@@ -87,6 +99,85 @@ describe("Resourzeus TS Core", () => {
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
       }
+    }
+  });
+
+  it("routes civic, nonprofits, and grants categories and guards CLI packs/init", () => {
+    const civicTax = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, "civic.json"), "utf8")) as TaxonomyDoc;
+    assert.equal(
+      categoryFor(
+        { id: "open-portal", name: "Data Hub", type: "government", substage: "open-data", tags: ["portal"] },
+        civicTax,
+      ),
+      "open-data-and-tech",
+    );
+    assert.equal(
+      categoryFor(
+        { id: "records-help", name: "Records Clinic", type: "nonprofit", substage: "access", tags: ["records"] },
+        civicTax,
+      ),
+      "legal-and-voter-access",
+    );
+
+    const nonprofitsTax = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, "nonprofits.json"), "utf8")) as TaxonomyDoc;
+    assert.equal(
+      categoryFor(
+        { id: "fiscal-1", name: "Fiscal Host", type: "nonprofit", substage: "compliance", tags: ["501c3"] },
+        nonprofitsTax,
+      ),
+      "fiscal-and-compliance",
+    );
+    assert.equal(
+      categoryFor(
+        { id: "circle-1", name: "Giving Circle", type: "community", substage: "philanthropy", tags: ["donor"] },
+        nonprofitsTax,
+      ),
+      "philanthropy-and-giving",
+    );
+
+    const grantsTax = JSON.parse(fs.readFileSync(path.join(PACKS_DIR, "grants.json"), "utf8")) as TaxonomyDoc;
+    assert.equal(
+      categoryFor(
+        { id: "local-grant", name: "City Workforce Award", type: "government", substage: "state-local", tags: ["municipal"] },
+        grantsTax,
+      ),
+      "state-and-local-grants",
+    );
+    assert.equal(
+      categoryFor(
+        { id: "writer-1", name: "Proposal Desk", type: "service-provider", substage: "readiness", tags: ["grant-writing"] },
+        grantsTax,
+      ),
+      "grant-readiness",
+    );
+
+    const tableOut = execFileSync("node", ["packages/core/cli.ts", "packs"], { encoding: "utf8" });
+    for (const pack of STARTER_PACK_IDS) {
+      assert.match(tableOut, new RegExp(`\`${pack}\``));
+    }
+    const jsonOut = JSON.parse(
+      execFileSync("node", ["packages/core/cli.ts", "packs", "--json"], { encoding: "utf8" }),
+    ) as Array<{ id: string }>;
+    assert.deepEqual(
+      jsonOut.map((entry) => entry.id),
+      [...STARTER_PACK_IDS],
+    );
+
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "resourzeus-bad-pack-"));
+    try {
+      assert.throws(() =>
+        execFileSync("node", ["packages/core/cli.ts", "init", "--pack", "../package", "--dir", tmp], {
+          stdio: "pipe",
+        }),
+      );
+      assert.throws(() =>
+        execFileSync("node", ["packages/core/cli.ts", "init", "--pack", "unknown-pack", "--dir", tmp], {
+          stdio: "pipe",
+        }),
+      );
+      assert.equal(fs.existsSync(path.join(tmp, "taxonomy.json")), false);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
 

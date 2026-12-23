@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { STARTER_PACK_IDS } from "../../packages/core/types.ts";
 import { renderApprovedClientsManifest } from "../../packages/mcp-bundle/zip.ts";
 
 const SRC_DIR = path.resolve("desktop/src");
@@ -26,6 +27,9 @@ describe("desktop/src OSS app UI", () => {
     assert.match(indexHtml, /Hide Game HUD/);
     assert.match(indexHtml, /Pause motion/);
     assert.match(indexHtml, /Resourzeus is an AI directory agent built with Colorado Startups\./);
+    for (const pack of STARTER_PACK_IDS) {
+      assert.match(indexHtml, new RegExp(`<option value="${pack}">`), `missing pack option: ${pack}`);
+    }
   });
 
   it("loads approved client labels from generated manifest", async () => {

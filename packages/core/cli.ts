@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { buildDirectory } from "./bundle.ts";
 import { runHarvest } from "./harvest.ts";
 import { runLinkCheck } from "./links.ts";
+import { isStarterPackId, loadStarterPackCatalog, STARTER_PACK_IDS, STARTER_PACK_META } from "./packs.ts";
 import { CannotCheckError, checkTree, runSafetySelfTest } from "./safety.ts";
 import { serializeResourceYaml } from "./yaml.ts";
 
@@ -44,7 +45,8 @@ Usage:
   node packages/core/cli.ts atlas [--root <dir>]
   node packages/core/cli.ts links [--dry-run] [--limit N] [--root <dir>]
   node packages/core/cli.ts harvest [--dry-run] [--limit N] [--root <dir>]
-  node packages/core/cli.ts init --pack <startups|investors|sponsors|custom> --dir <target> [--name <title>]
+  node packages/core/cli.ts packs [--json]
+  node packages/core/cli.ts init --pack <${STARTER_PACK_IDS.join("|")}> --dir <target> [--name <title>] [--force]
 `);
 }
 
@@ -124,14 +126,37 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     return res.exitCode;
   }
 
+  if (cmd === "packs") {
+    const catalog = loadStarterPackCatalog(PACKS_DIR);
+    if (rest.includes("--json")) {
+      console.log(JSON.stringify(catalog, null, 2));
+      return 0;
+    }
+    const lines = [
+      "| Pack | Label | Categories | Regions | Match Mode | Summary |",
+      "| --- | --- | ---: | ---: | --- | --- |",
+      ...catalog.map(
+        (entry) =>
+          `| \`${entry.id}\` | ${entry.label} | ${entry.categories} | ${entry.regions} | \`${entry.match_mode}\` | ${entry.summary} |`,
+      ),
+    ];
+    console.log(lines.join("\n"));
+    return 0;
+  }
+
   if (cmd === "init") {
     const pack = argValue(rest, "--pack") ?? "startups";
+    if (!isStarterPackId(pack)) {
+      console.error(`init: unknown pack ${pack} (available: ${STARTER_PACK_IDS.join(", ")})`);
+      return 2;
+    }
     const targetDir = path.resolve(argValue(rest, "--dir") ?? process.cwd());
     const force = rest.includes("--force");
-    const name = argValue(rest, "--name") ?? `${pack[0].toUpperCase()}${pack.slice(1)} Resource Directory`;
+    const meta = STARTER_PACK_META[pack];
+    const name = argValue(rest, "--name") ?? `${meta.label} Resource Directory`;
     const packPath = path.join(PACKS_DIR, `${pack}.json`);
     if (!fs.existsSync(packPath)) {
-      console.error(`init: unknown pack ${pack}`);
+      console.error(`init: missing pack schema ${pack}`);
       return 2;
     }
     const configOut = path.join(targetDir, "resourzeus.config.yaml");
@@ -140,28 +165,25 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       console.error(`init: directory already initialized (${targetDir}); pass --force to overwrite`);
       return 2;
     }
-    fs.mkdirSync(path.join(targetDir, "data", "resources", "support"), { recursive: true });
+    fs.mkdirSync(path.join(targetDir, "data", "resources", meta.sampleStage), { recursive: true });
     fs.copyFileSync(packPath, taxOut);
     fs.writeFileSync(
       configOut,
       `name: ${JSON.stringify(name)}\ntopic: ${pack}\nattribution: "Resourzeus is an AI directory agent built with Colorado Startups."\n`,
       "utf8",
     );
-    const samplePath = path.join(targetDir, "data", "resources", "support", "starter-hub.yaml");
+    const samplePath = path.join(targetDir, "data", "resources", meta.sampleStage, "starter-hub.yaml");
     if (!fs.existsSync(samplePath)) {
-      const sampleStage = pack === "custom" ? "support" : "support";
-      const sampleSubstage = pack === "investors" ? "grants" : pack === "sponsors" ? "advisory" : pack === "custom" ? "guides" : "organizations";
-      const sampleType = pack === "investors" ? "government" : pack === "sponsors" ? "service-provider" : pack === "custom" ? "education" : "community";
       fs.writeFileSync(
         samplePath,
         serializeResourceYaml({
           id: "starter-hub",
           name: `${name} Starter Listing`,
           url: "https://example.com/",
-          stage: sampleStage,
-          substage: sampleSubstage,
+          stage: meta.sampleStage,
+          substage: meta.sampleSubstage,
           city: "statewide",
-          type: sampleType,
+          type: meta.sampleType,
           description: "Initial verified placeholder listing created during starter pack initialization.",
           tags: ["starter", pack],
           source: "starter-pack",

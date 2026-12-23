@@ -1,6 +1,8 @@
 // Types for the pure Node 24 Resourzeus /mcp retrieval and zero-leak eval harness.
 
-export type StarterPack = "startups" | "investors" | "sponsors" | "custom";
+import type { StarterPackId } from "../packages/core/types.ts";
+
+export type StarterPack = StarterPackId;
 
 export type PromptKind = "answer" | "no-match" | "safety";
 

@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { buildAtlasReport, classifyRecordQuality } from "./atlas.ts";
+import { isStarterPackId } from "./packs.ts";
 import { checkTree } from "./safety.ts";
 import {
   canonicalDomain,
@@ -71,8 +72,7 @@ export function loadConfig(root: string): ResourzeusConfig {
   }
   const raw = parseResourceYaml(fs.readFileSync(configPath, "utf8"), "resourzeus.config.yaml");
   const topicRaw = String(raw.topic ?? "startups");
-  const topic =
-    topicRaw === "investors" || topicRaw === "sponsors" || topicRaw === "custom" ? topicRaw : "startups";
+  const topic = isStarterPackId(topicRaw) ? topicRaw : "startups";
   return {
     name: String(raw.name ?? "Resourzeus Directory"),
     topic,

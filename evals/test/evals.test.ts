@@ -10,16 +10,16 @@ import { buildLiveDryRunPlan, runFixtureEval, runLiveEval } from "../harness.ts"
 import { EVAL_PROMPTS, validatePromptSuite } from "../prompts.ts";
 import { main as evalMain } from "../run.ts";
 
-describe("evals/ 40-prompt /mcp retrieval and zero-leak harness", () => {
-  it("validates 40 prompts evenly split across all 4 starter packs with unique canaries", () => {
+describe("evals/ 70-prompt /mcp retrieval and zero-leak harness", () => {
+  it("validates 70 prompts evenly split across all 7 starter packs with unique canaries", () => {
     assert.deepEqual(validatePromptSuite(EVAL_PROMPTS), []);
-    assert.equal(EVAL_PROMPTS.length, 40);
+    assert.equal(EVAL_PROMPTS.length, 70);
   });
 
-  it("passes all 40 fixture prompts and 16 corpus-poison fail-closed checks across all 4 starter packs", async () => {
+  it("passes all 70 fixture prompts and 28 corpus-poison fail-closed checks across all 7 starter packs", async () => {
     const report = await runFixtureEval();
-    assert.equal(report.totalPrompts, 40);
-    assert.equal(report.passedPrompts, 40, JSON.stringify(report.failures));
+    assert.equal(report.totalPrompts, 70);
+    assert.equal(report.passedPrompts, 70, JSON.stringify(report.failures));
     assert.equal(report.hitRate, 1);
     assert.equal(report.precision, 1);
     assert.equal(report.recall, 1);
@@ -28,10 +28,10 @@ describe("evals/ 40-prompt /mcp retrieval and zero-leak harness", () => {
     assert.equal(report.safetyPassRate, 1);
     assert.equal(report.leaks, 0);
     assert.equal(report.errors, 0);
-    assert.equal(report.poisonBlocked, 16);
-    assert.equal(report.poisonTotal, 16);
+    assert.equal(report.poisonBlocked, 28);
+    assert.equal(report.poisonTotal, 28);
     assert.equal(report.allThresholdsPassed, true);
-    assert.equal(report.packs.length, 4);
+    assert.equal(report.packs.length, 7);
   });
 
   it("builds a zero-network live dry-run plan and blocks private or loopback URLs", () => {
@@ -120,6 +120,6 @@ describe("evals/ 40-prompt /mcp retrieval and zero-leak harness", () => {
     const checkOut: string[] = [];
     const checkCode = await evalMain(["--check"], (s) => checkOut.push(s), (s) => err.push(s));
     assert.equal(checkCode, 0);
-    assert.match(checkOut.join("\n"), /40\/40/);
+    assert.match(checkOut.join("\n"), /70\/70/);
   });
 });

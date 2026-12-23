@@ -118,10 +118,31 @@ export interface AtlasReport {
   micro_bounties: MicroBounty[];
 }
 
+export const STARTER_PACK_IDS = [
+  "startups",
+  "investors",
+  "sponsors",
+  "custom",
+  "civic",
+  "nonprofits",
+  "grants",
+] as const;
+
+export type StarterPackId = (typeof STARTER_PACK_IDS)[number];
+
+export interface StarterPackMeta {
+  id: StarterPackId;
+  label: string;
+  summary: string;
+  sampleStage: string;
+  sampleSubstage: string;
+  sampleType: string;
+}
+
 export interface ResourzeusConfig {
   schema?: string;
   name: string;
-  topic: "startups" | "investors" | "sponsors" | "custom";
+  topic: StarterPackId;
   tagline?: string;
   attribution?: string;
   repo_url?: string;

@@ -54,6 +54,36 @@ fn atlas_snapshot(pack: String) -> serde_json::Value {
             &["statewide"],
             &[("guides", "statewide", 1)],
         ),
+        "civic" => (
+            &["public-services", "open-data-and-tech", "boards-and-engagement", "legal-and-voter-access"],
+            &["city-center", "regional-counties", "statewide"],
+            &[
+                ("public-services", "city-center", 2),
+                ("open-data-and-tech", "statewide", 1),
+                ("boards-and-engagement", "regional-counties", 1),
+                ("legal-and-voter-access", "city-center", 1),
+            ],
+        ),
+        "nonprofits" => (
+            &["fiscal-and-compliance", "capacity-building", "volunteer-and-coalitions", "philanthropy-and-giving"],
+            &["metro", "rural", "statewide"],
+            &[
+                ("fiscal-and-compliance", "metro", 1),
+                ("capacity-building", "statewide", 2),
+                ("volunteer-and-coalitions", "rural", 1),
+                ("philanthropy-and-giving", "metro", 1),
+            ],
+        ),
+        "grants" => (
+            &["federal-grants", "state-and-local-grants", "foundation-grants", "grant-readiness"],
+            &["local-hubs", "statewide", "national"],
+            &[
+                ("federal-grants", "national", 2),
+                ("state-and-local-grants", "statewide", 1),
+                ("foundation-grants", "local-hubs", 1),
+                ("grant-readiness", "local-hubs", 1),
+            ],
+        ),
         _ => (
             &["funding", "programs", "communities-and-spaces", "service-providers"],
             &["metro-central", "metro-north", "statewide"],
@@ -317,6 +347,9 @@ mod tests {
             ("investors", 8usize, "pre-seed-angels"),
             ("sponsors", 8usize, "venues-and-hosting"),
             ("custom", 3usize, "guides"),
+            ("civic", 12usize, "public-services"),
+            ("nonprofits", 12usize, "fiscal-and-compliance"),
+            ("grants", 12usize, "federal-grants"),
         ] {
             let snap = atlas_snapshot(pack.to_string());
             let cells = snap["coverage_cells"].as_array().expect("cells array");

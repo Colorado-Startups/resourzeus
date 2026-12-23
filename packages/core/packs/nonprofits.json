@@ -1,0 +1,78 @@
+{
+  "schema": "colorado-startups.resources.taxonomy/v1",
+  "topic": "nonprofits",
+  "categories": {
+    "fiscal-and-compliance": {
+      "label": "Fiscal Sponsorship & Compliance",
+      "summary": "Fiscal sponsors, 501(c)(3) setup, tax-exempt filings, and compliance help.",
+      "match": {
+        "types": ["service-provider", "government"],
+        "substages": ["compliance"],
+        "tags": ["501c3", "fiscal-sponsor", "compliance"],
+        "keywords": ["fiscal sponsor", "501(c)(3)", "tax-exempt", "filing"]
+      }
+    },
+    "capacity-building": {
+      "label": "Capacity & Board Training",
+      "summary": "Governance workshops, board training, toolkits, and operational clinics.",
+      "match": {
+        "types": ["education", "university", "tool"],
+        "substages": ["capacity"],
+        "tags": ["governance", "board", "training"],
+        "keywords": ["governance", "board training", "capacity", "toolkit"]
+      }
+    },
+    "volunteer-and-coalitions": {
+      "label": "Volunteers & Coalitions",
+      "summary": "Volunteer matching hubs, peer coalitions, alliances, and sector events.",
+      "match": {
+        "types": ["community", "nonprofit", "event"],
+        "substages": ["coalitions"],
+        "tags": ["volunteer", "coalition", "alliance"],
+        "keywords": ["volunteer", "coalition", "alliance", "network"]
+      }
+    },
+    "philanthropy-and-giving": {
+      "label": "Philanthropy & Giving Circles",
+      "summary": "Community foundations, donor collaboratives, and endowment partners.",
+      "match": {
+        "types": ["investor"],
+        "substages": ["philanthropy"],
+        "tags": ["foundation", "philanthropy", "endowment"],
+        "keywords": ["foundation", "philanthropy", "giving circle", "donor"]
+      }
+    }
+  },
+  "category_priority": ["fiscal-and-compliance", "philanthropy-and-giving", "capacity-building", "volunteer-and-coalitions"],
+  "default_category": "capacity-building",
+  "match_mode": "substage-first",
+  "category_order": ["fiscal-and-compliance", "capacity-building", "volunteer-and-coalitions", "philanthropy-and-giving"],
+  "stages": {
+    "idea": {
+      "label": "Form",
+      "substages": { "compliance": "Compliance", "capacity": "Capacity" }
+    },
+    "launch": {
+      "label": "Operate",
+      "substages": { "capacity": "Capacity", "coalitions": "Coalitions" }
+    },
+    "growth": {
+      "label": "Sustain",
+      "substages": { "philanthropy": "Philanthropy", "coalitions": "Coalitions" }
+    },
+    "support": {
+      "label": "Network",
+      "substages": { "coalitions": "Coalitions", "compliance": "Compliance" }
+    }
+  },
+  "regions": {
+    "metro": { "label": "Metro Area", "cities": ["Denver", "Boulder", "Aurora"], "corridor": "metro" },
+    "rural": { "label": "Rural & Mountain", "cities": ["Durango", "Grand Junction", "Pueblo"], "corridor": "rural" },
+    "statewide": { "label": "Statewide", "cities": ["statewide"], "corridor": "statewide" }
+  },
+  "corridors": {
+    "metro": { "label": "Metro Corridor", "geography": "Urban nonprofit corridors and hubs" },
+    "rural": { "label": "Rural Corridor", "geography": "Rural, mountain, and southern communities" },
+    "statewide": { "label": "Statewide", "geography": "Statewide associations and online networks" }
+  }
+}
