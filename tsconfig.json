@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["packages/**/*.ts", "worker/**/*.ts", "desktop/**/*.ts"]
+  "include": ["packages/**/*.ts", "worker/**/*.ts", "desktop/**/*.ts", "evals/**/*.ts"]
 }

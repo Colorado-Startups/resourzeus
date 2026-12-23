@@ -23,6 +23,8 @@ jobs:
         node packages/core/cli.ts check
         npm run build -- --check
         npm test
+        npm run eval
+        npm run eval:dry-run
         npm run typecheck
       standard: |
         bash tools/secret_scan.sh

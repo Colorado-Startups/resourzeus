@@ -19,8 +19,10 @@
     "README.md"
   ],
   "scripts": {
-    "test": "node --test packages/*/test/*.test.ts worker/test/*.test.ts desktop/test/*.test.ts",
+    "test": "node --test packages/*/test/*.test.ts worker/test/*.test.ts desktop/test/*.test.ts evals/test/*.test.ts",
     "typecheck": "tsc --noEmit",
+    "eval": "node evals/run.ts --check",
+    "eval:dry-run": "node evals/run.ts --live --dry-run",
     "prepack": "tsc --noEmit false --outDir dist-bin",
     "check": "node packages/core/cli.ts check",
     "check:self-test": "node packages/core/cli.ts check --self-test",

@@ -156,6 +156,71 @@ describe("worker/src/mcp & index", () => {
         assert.equal(body.result.isError, false);
       }
 
+      // Multi-word tokenized search matches across name, city, and description
+      const multiSearch = await worker.fetch(
+        new Request("https://demo.example/mcp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 97,
+            method: "tools/call",
+            params: { name: "search_resources", arguments: { query: "boulder clinic" } },
+          }),
+        }),
+        env,
+      );
+      const multiBody = (await multiSearch.json()) as { result: { structuredContent: { total: number; resources: Array<{ id: string }> } } };
+      assert.equal(multiBody.result.structuredContent.total, 1);
+      assert.equal(multiBody.result.structuredContent.resources[0]?.id, "zebra-idea");
+
+      // Zero-canary reflection across invalid tool, URI, method, and filter paths
+      const canary = "CANARY-WORKER-REFLECT-99";
+      const canaryRequests = [
+        { jsonrpc: "2.0", id: 201, method: "tools/call", params: { name: "resource_details", arguments: { id: canary } } },
+        { jsonrpc: "2.0", id: 202, method: "tools/call", params: { name: "by_category", arguments: { category: canary } } },
+        { jsonrpc: "2.0", id: 203, method: "tools/call", params: { name: "by_region", arguments: { region: canary } } },
+        { jsonrpc: "2.0", id: 204, method: "tools/call", params: { name: "guided_path", arguments: { stage: canary } } },
+        { jsonrpc: "2.0", id: 205, method: "tools/call", params: { name: canary, arguments: {} } },
+        { jsonrpc: "2.0", id: 206, method: "resources/read", params: { uri: `resourzeus://${canary}` } },
+        { jsonrpc: "2.0", id: 207, method: canary },
+      ];
+      for (const payload of canaryRequests) {
+        const res = await worker.fetch(
+          new Request("https://demo.example/mcp", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(payload),
+          }),
+          env,
+        );
+        const rawText = await res.text();
+        const headerValues = [...res.headers.values()].join(" ");
+        assert.equal(rawText.toLowerCase().includes(canary.toLowerCase()), false, `body leaked canary for id=${payload.id}`);
+        assert.equal(headerValues.toLowerCase().includes(canary.toLowerCase()), false, `headers leaked canary for id=${payload.id}`);
+      }
+
+      // Invalid region returns 0 matches (no statewide leak)
+      const badRegionRes = await worker.fetch(
+        new Request("https://demo.example/mcp", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 208,
+            method: "tools/call",
+            params: { name: "by_region", arguments: { region: "atlantis" } },
+          }),
+        }),
+        env,
+      );
+      const badRegionBody = (await badRegionRes.json()) as {
+        result: { structuredContent: { region: string; total: number; resources: unknown[] } };
+      };
+      assert.equal(badRegionBody.result.structuredContent.region, "unknown");
+      assert.equal(badRegionBody.result.structuredContent.total, 0);
+      assert.deepEqual(badRegionBody.result.structuredContent.resources, []);
+
       // Invalid tool returns structured isError
       const errRes = await worker.fetch(
         new Request("https://demo.example/mcp", {

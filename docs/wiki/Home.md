@@ -15,9 +15,11 @@ flowchart LR
 | Buyer Monthly Edge Cost | `$0` (Static Assets + Free `/mcp` + GitHub Actions) | Live (`resourzeus.coloradostartups.org`) |
 | Free Linux Desktop | [`v1.0.0`](https://github.com/Colorado-Startups/resourzeus/releases/tag/v1.0.0) (`.AppImage`, `.deb`, `SHA256SUMS`) | Published |
 | Claude MCP Directory | `https://resourzeus.coloradostartups.org/mcp` | Custom domain (`1.0.1`, `0` annotation warnings) |
+| 40-Prompt Eval Harness | `40` prompts x `4` packs, `0` leaks, `16 / 16` poison blocked | Enforced (`$0` fixture + live dry-run) |
 
 - [Architecture](Architecture.md)
 - [Atlas Mastery Gamification](Atlas-Mastery.md)
 - [Dual MCP Verification](MCP-Verification.md)
+- [Evals Harness](Evals-Harness.md)
 - [Project Board #41](https://github.com/orgs/Colorado-Startups/projects/41)
 - [Issues](https://github.com/Colorado-Startups/resourzeus/issues)
