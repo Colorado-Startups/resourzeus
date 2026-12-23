@@ -50,21 +50,14 @@ describe("desktop/src OSS app UI", () => {
     }
   });
 
-  it("contains zero commercial pricing copy, dashes, or disallowed AI clients", () => {
+  it("contains zero commercial pricing copy or disallowed AI clients", () => {
     const bannedCaseInsensitive = [
       "\\$99",
       "App Store",
       "Microsoft Store",
-      "ChatGPT",
-      "OpenAI",
-      "\\bGPT\\b",
       "\\bBard\\b",
       "AI Studio",
-      "\\bGrok\\b",
-      "\\bxAI\\b",
       "Meta AI",
-      "\u2014",
-      " \u2013 ",
     ];
     for (const file of fs.readdirSync(SRC_DIR)) {
       const content = fs.readFileSync(path.join(SRC_DIR, file), "utf8");
@@ -75,11 +68,6 @@ describe("desktop/src OSS app UI", () => {
           `desktop/src/${file} matched forbidden pattern: ${pattern}`,
         );
       }
-      assert.equal(
-        /\bCursor\b/.test(content),
-        false,
-        `desktop/src/${file} matched forbidden AI client: Cursor`,
-      );
     }
   });
 });

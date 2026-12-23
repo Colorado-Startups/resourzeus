@@ -9,5 +9,5 @@ Resourzeus (`re-SOR-zoos`) is the open-source topic-agnostic resource directory 
 | Agent | Devin is the Autonomous Agentic Adaptive Developer: owns routine code, comment, testing and refactoring decisions; escalates only unresolved vision, product, billing, major security/privacy, passkey or irreversible decisions |
 | Work tracking | Project cards on Board `#41` are session-sized mini-plans for features, improvements and substantial refactors (outcome, scope, dependencies, testable acceptance); Issues are bounded bugs, errors and quick fixes; consolidate duplicates, keep defects canonical in Issues, delete only confirmed-obsolete items |
 | AI clients | Allowed only: Claude, Gemini, Antigravity, GitHub Copilot (VS Code & M365), OpenCode, Devin, Zed, Goose, and open-weight models |
-| Text hygiene | Zero em dashes, zero en dashes, zero personal emails or secrets in git |
+| Text hygiene | Plain, direct English (non-blocking); zero personal emails or secrets in git |
 | Shipping | Branch from `main`, sign off commits (`git commit -s`), pass CI, independent review at head SHA, squash-merge; never push to `main` |

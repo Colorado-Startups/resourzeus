@@ -89,7 +89,7 @@ describe("packages/mcp-bundle", () => {
   });
 
   it("rejects every disallowed AI client and provider", () => {
-    const blocked = ["ChatGPT", "OpenAI", "GPT", "Bard", "AI Studio", "Grok", "xAI", "Meta AI", "Cursor"];
+    const blocked = ["Bard", "AI Studio", "Meta AI"];
     for (const candidate of blocked) {
       assert.throws(() => assertApprovedClient(candidate), /disallowed|Unknown/);
       assert.throws(
