@@ -693,7 +693,7 @@ export async function runLiveEval(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      return await fetchImpl(req, { signal: controller.signal });
+      return await fetchImpl(req, { signal: controller.signal, redirect: "manual" });
     } finally {
       clearTimeout(timer);
     }
@@ -714,9 +714,15 @@ export async function runLiveEval(
   }
   const activeById = new Map<string, DirectoryAssetRecord>(active.map((r) => [r.id, r]));
   const sample = active[0];
-  const sameCategory = active.filter((r) => r.category === sample.category).map((r) => r.id);
+  const sampleCategory = sample.category.toLowerCase();
+  const sampleRegion = sample.region.toLowerCase();
+  const sameCategory = active
+    .filter((r) => r.category.toLowerCase() === sampleCategory)
+    .slice(0, 25)
+    .map((r) => r.id);
   const sameRegionOrState = active
-    .filter((r) => r.region === sample.region || r.region === "statewide")
+    .filter((r) => r.region.toLowerCase() === sampleRegion || r.region === "statewide")
+    .slice(0, 25)
     .map((r) => r.id);
   const nameToken = sample.name.split(/\s+/).find((t) => t.length >= 4) ?? sample.id;
   const searchExpected = active
@@ -725,6 +731,7 @@ export async function runLiveEval(
         .toLowerCase()
         .includes(nameToken.toLowerCase()),
     )
+    .slice(0, 15)
     .map((r) => r.id);
 
   const livePrompts: EvalPrompt[] = [

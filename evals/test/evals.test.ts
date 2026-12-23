@@ -69,7 +69,9 @@ describe("evals/ 40-prompt /mcp retrieval and zero-leak harness", () => {
         },
       };
 
-      const cleanFetch = (async (input: string | URL | Request) => {
+      let sawManualRedirect = false;
+      const cleanFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+        if (init?.redirect === "manual") sawManualRedirect = true;
         const req = input instanceof Request ? input : new Request(String(input));
         return worker.fetch(req, env);
       }) as typeof fetch;
@@ -77,6 +79,7 @@ describe("evals/ 40-prompt /mcp retrieval and zero-leak harness", () => {
       const cleanReport = await runLiveEval("https://resourzeus.coloradostartups.org/mcp", { fetchImpl: cleanFetch });
       assert.equal(cleanReport.allThresholdsPassed, true, JSON.stringify(cleanReport.failures));
       assert.equal(cleanReport.leaks, 0);
+      assert.equal(sawManualRedirect, true);
 
       const leakyFetch = (async (input: string | URL | Request) => {
         const req = input instanceof Request ? input : new Request(String(input));
