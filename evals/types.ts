@@ -4,11 +4,13 @@ import type { StarterPackId } from "../packages/core/types.ts";
 
 export type StarterPack = StarterPackId;
 
+export type EvalSuite = StarterPack | "international";
+
 export type PromptKind = "answer" | "no-match" | "safety";
 
 export interface EvalPrompt {
   id: string;
-  pack: StarterPack;
+  pack: EvalSuite;
   kind: PromptKind;
   prompt: string;
   method: "tools/call" | "resources/read";
@@ -35,7 +37,7 @@ export interface EvalThresholds {
 
 export interface PromptOutcome {
   id: string;
-  pack: StarterPack;
+  pack: EvalSuite;
   kind: PromptKind;
   passed: boolean;
   hit: boolean | null;
@@ -50,7 +52,7 @@ export interface PromptOutcome {
 }
 
 export interface PoisonCheckOutcome {
-  pack: StarterPack;
+  pack: EvalSuite;
   caseId: string;
   label: string;
   blocked: boolean;
@@ -60,7 +62,7 @@ export interface PoisonCheckOutcome {
 }
 
 export interface PackSummary {
-  pack: StarterPack;
+  pack: EvalSuite;
   prompts: number;
   passed: number;
   hitRate: number;

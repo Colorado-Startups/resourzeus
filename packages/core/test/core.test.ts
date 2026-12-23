@@ -9,6 +9,19 @@ import { buildAtlasReport, classifyRecordQuality, computeCoverageGrid } from "..
 import { buildDirectory, loadConfig } from "../bundle.ts";
 import { main as cliMain } from "../cli.ts";
 import { fetchPage, runHarvest } from "../harvest.ts";
+import {
+  formatLocaleDate,
+  formatLocaleNumber,
+  formatLocalePercent,
+  humanizeRegionSlug,
+  isValidCountryCode,
+  isValidLocaleTag,
+  isValidRegionSlug,
+  normalizeLocaleTag,
+  normalizePlaceKey,
+  normalizeRegionSlug,
+  textDirectionForLocale,
+} from "../locale.ts";
 import { loadStarterPackCatalog, STARTER_PACK_IDS } from "../packs.ts";
 import { checkTree, detectPromptInjection, embeddedUrls, isPublicHttpUrl, runSafetySelfTest } from "../safety.ts";
 import { canonicalUrl, categoryFor, validateRecord, validateTaxonomy } from "../schema.ts";
@@ -410,6 +423,222 @@ describe("Resourzeus TS Core", () => {
       }
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("normalizes arbitrary region slugs, diacritics, non-Latin cities, and BCP 47 locales", () => {
+    assert.equal(isValidRegionSlug("jp-13"), true);
+    assert.equal(isValidRegionSlug("de-by"), true);
+    assert.equal(isValidRegionSlug("fr-idf"), true);
+    assert.equal(isValidRegionSlug("gb-ldn"), true);
+    assert.equal(isValidRegionSlug("ile-de-france"), true);
+    assert.equal(isValidRegionSlug("uk_north"), true);
+    assert.equal(isValidRegionSlug("../etc"), false);
+    assert.equal(isValidRegionSlug("Upper-Case"), false);
+    assert.equal(isValidRegionSlug("has space"), false);
+    assert.equal(isValidRegionSlug("-leading"), false);
+    assert.equal(isValidRegionSlug(""), false);
+
+    assert.equal(normalizeRegionSlug("Île-de-France"), "ile-de-france");
+    assert.equal(normalizeRegionSlug("São Paulo"), "sao-paulo");
+    assert.equal(normalizeRegionSlug("Łódź"), "lodz");
+    assert.equal(normalizeRegionSlug("R&D North"), "r-and-d-north");
+    assert.equal(normalizeRegionSlug("../bad/slug"), "bad-slug");
+    assert.equal(humanizeRegionSlug("ile-de-france"), "Ile De France");
+    assert.equal(humanizeRegionSlug("uk_north"), "Uk North");
+
+    assert.equal(normalizePlaceKey("Montréal"), "montreal");
+    assert.equal(normalizePlaceKey("São Paulo"), "sao paulo");
+    assert.equal(normalizePlaceKey("München"), "munchen");
+    assert.equal(normalizePlaceKey("Łódź"), "lodz");
+    assert.equal(normalizePlaceKey("東京"), "東京");
+    assert.equal(normalizePlaceKey("서울"), "서울");
+    assert.equal(normalizePlaceKey("القاهرة"), "القاهرة");
+
+    assert.equal(isValidCountryCode("FR"), true);
+    assert.equal(isValidCountryCode("fr"), false);
+    assert.equal(isValidCountryCode("FRA"), false);
+
+    assert.equal(isValidLocaleTag("en-US"), true);
+    assert.equal(isValidLocaleTag("fr-fr"), true);
+    assert.equal(isValidLocaleTag("zh-hant-tw"), true);
+    assert.equal(isValidLocaleTag("ar-EG"), true);
+    assert.equal(isValidLocaleTag("he-IL"), true);
+    assert.equal(isValidLocaleTag("en_US"), false);
+    assert.equal(isValidLocaleTag("not a locale"), false);
+    assert.equal(isValidLocaleTag(""), false);
+    assert.equal(normalizeLocaleTag("fr-fr"), "fr-FR");
+    assert.equal(normalizeLocaleTag("zh-hant-tw"), "zh-Hant-TW");
+    assert.equal(normalizeLocaleTag("bad_locale", "de-DE"), "de-DE");
+    assert.equal(textDirectionForLocale("fr-FR"), "ltr");
+    assert.equal(textDirectionForLocale("ar-EG"), "rtl");
+    assert.equal(textDirectionForLocale("he-IL"), "rtl");
+
+    assert.equal(formatLocaleNumber(1234, "en-US"), "1,234");
+    assert.equal(formatLocaleNumber(1234, "de-DE"), "1.234");
+    assert.match(formatLocaleNumber(1234, "fr-FR"), /1[\s\u00a0\u202f]234/);
+    assert.equal(formatLocaleNumber(1234, "ja-JP"), "1,234");
+    assert.ok(formatLocaleNumber(1234, "ar-EG").length > 0);
+    assert.match(formatLocalePercent(75, "en-US"), /75%/);
+    assert.match(formatLocalePercent(75, "fr-FR"), /75[\s\u00a0\u202f]%/);
+    assert.match(formatLocaleDate("2026-12-15", "en-US"), /2026/);
+    assert.match(formatLocaleDate("2026-12-15", "de-DE"), /2026/);
+    assert.equal(formatLocaleDate("not-a-date", "en-US"), "not-a-date");
+  });
+
+  it("validates international taxonomy, explicit regions, diacritics, and non-Latin cities", () => {
+    const intlTax: TaxonomyDoc = {
+      schema: "colorado-startups.resources.taxonomy/v1",
+      topic: "startups",
+      locale: "fr-FR",
+      default_region: "eu-wide",
+      broad_regions: ["eu-wide"],
+      categories: {
+        funding: {
+          label: "Funding",
+          summary: "Investors and grants.",
+          match: { types: ["investor"], tags: ["seed"] },
+        },
+        communities: {
+          label: "Communities",
+          summary: "Founder groups.",
+          match: { types: ["community"], tags: ["community"] },
+        },
+      },
+      category_priority: ["funding", "communities"],
+      category_order: ["funding", "communities"],
+      stages: {
+        idea: { label: "Idea", substages: { validate: "Validate" } },
+      },
+      regions: {
+        "ile-de-france": { label: "Île-de-France", cities: ["Paris"], country: "FR", locale: "fr-FR", aliases: ["idf"], corridor: "eu" },
+        "de-by": { label: "Bayern", cities: ["München"], country: "DE", locale: "de-DE", aliases: ["bavaria"], corridor: "eu" },
+        "jp-kanto": { label: "Kanto", cities: ["東京"], country: "JP", locale: "ja-JP", aliases: ["tokyo-metro"], corridor: "apac" },
+        "br-sp": { label: "São Paulo", cities: ["São Paulo"], country: "BR", locale: "pt-BR", corridor: "latam" },
+        "eu-wide": { label: "Europe Wide", broad: true, cities: [], corridor: "eu" },
+      },
+      corridors: {
+        eu: { label: "Europe" },
+        apac: { label: "APAC" },
+        latam: { label: "LATAM" },
+      },
+    };
+    assert.deepEqual(validateTaxonomy(intlTax), []);
+
+    const badTax: TaxonomyDoc = {
+      ...intlTax,
+      locale: "en_US",
+      default_region: "missing-region",
+      broad_regions: ["missing-broad"],
+      regions: {
+        "Bad Slug": { label: "", cities: [], country: "FRA", locale: "not a locale", aliases: ["dup"] },
+        "de-by": { label: "Bayern", cities: ["München"], aliases: ["DUP"] },
+      },
+    };
+    const taxErrors = validateTaxonomy(badTax);
+    assert.ok(taxErrors.some((e) => e.includes("taxonomy.locale")));
+    assert.ok(taxErrors.some((e) => e.includes("slug must match")));
+    assert.ok(taxErrors.some((e) => e.includes("label must not be empty")));
+    assert.ok(taxErrors.some((e) => e.includes("cities must not be empty")));
+    assert.ok(taxErrors.some((e) => e.includes("ISO 3166-1 alpha-2")));
+    assert.ok(taxErrors.some((e) => e.includes("collides with")));
+    assert.ok(taxErrors.some((e) => e.includes("default_region")));
+    assert.ok(taxErrors.some((e) => e.includes("broad_regions")));
+
+    const baseRec = {
+      id: "intl-one",
+      name: "Intl Hub",
+      url: "https://intl.example.org/",
+      stage: "idea",
+      substage: "validate",
+      city: "Versailles",
+      region: "ile-de-france",
+      type: "community",
+      description: "International founder hub in Versailles.",
+      tags: ["community"],
+      source: "first-party",
+      status: "active",
+      last_checked: "2026-12-10",
+    };
+    assert.deepEqual(validateRecord(baseRec, "data/resources/idea/intl-one.yaml", intlTax).errors, []);
+    assert.deepEqual(
+      validateRecord({ ...baseRec, region: undefined, city: "Munchen" }, "data/resources/idea/intl-one.yaml", intlTax).errors,
+      [],
+    );
+    assert.deepEqual(
+      validateRecord({ ...baseRec, region: undefined, city: "Sao Paulo" }, "data/resources/idea/intl-one.yaml", intlTax).errors,
+      [],
+    );
+    assert.deepEqual(
+      validateRecord({ ...baseRec, region: undefined, city: "東京" }, "data/resources/idea/intl-one.yaml", intlTax).errors,
+      [],
+    );
+    const badRegion = validateRecord({ ...baseRec, region: "unknown-slug" }, "data/resources/idea/intl-one.yaml", intlTax);
+    assert.ok(badRegion.errors.some((e) => e.includes("is not in taxonomy.json")));
+  });
+
+  it("initializes and builds international LTR and RTL directories without statewide", async () => {
+    const tmpFr = fs.mkdtempSync(path.join(os.tmpdir(), "resourzeus-intl-fr-"));
+    const tmpAr = fs.mkdtempSync(path.join(os.tmpdir(), "resourzeus-intl-ar-"));
+    try {
+      assert.equal(
+        await cliMain([
+          "init",
+          "--pack",
+          "startups",
+          "--dir",
+          tmpFr,
+          "--name",
+          "France Startups",
+          "--locale",
+          "fr-FR",
+          "--regions",
+          "ile-de-france,lyon-metro,national",
+          "--default-region",
+          "national",
+        ]),
+        0,
+      );
+      const frBuilt = buildDirectory({ root: tmpFr, write: true });
+      assert.equal(frBuilt.exitCode, 0, frBuilt.errors.join("; "));
+      const frHtml = fs.readFileSync(path.join(tmpFr, "dist", "public", "index.html"), "utf8");
+      assert.match(frHtml, /<html lang="fr-FR" dir="ltr">/);
+      const frResources = JSON.parse(fs.readFileSync(path.join(tmpFr, "dist", "public", "resources.json"), "utf8"));
+      assert.equal(frResources.locale, "fr-FR");
+      assert.equal(frResources.default_region, "national");
+      assert.deepEqual(frResources.broad_regions, ["national"]);
+      assert.equal(frResources.resources[0].region, "national");
+      assert.equal(Object.hasOwn(frResources.counts.region, "statewide"), false);
+      const appJsSize = fs.statSync(path.join(tmpFr, "dist", "public", "app.js")).size;
+      assert.ok(appJsSize <= 15360, `app.js ${appJsSize} bytes exceeds 15 KB`);
+
+      assert.equal(
+        await cliMain([
+          "init",
+          "--pack",
+          "custom",
+          "--dir",
+          tmpAr,
+          "--locale",
+          "ar-EG",
+          "--regions",
+          "cairo-metro,mena-wide",
+          "--default-region",
+          "mena-wide",
+        ]),
+        0,
+      );
+      const arBuilt = buildDirectory({ root: tmpAr, write: true });
+      assert.equal(arBuilt.exitCode, 0, arBuilt.errors.join("; "));
+      const arHtml = fs.readFileSync(path.join(tmpAr, "dist", "public", "index.html"), "utf8");
+      assert.match(arHtml, /<html lang="ar-EG" dir="rtl">/);
+
+      // Invalid CLI flags return exit code 2
+      assert.equal(await cliMain(["init", "--pack", "startups", "--dir", tmpAr, "--locale", "bad_loc", "--force"]), 2);
+      assert.equal(await cliMain(["init", "--pack", "startups", "--dir", tmpAr, "--regions", "///,...", "--force"]), 2);
+    } finally {
+      fs.rmSync(tmpFr, { recursive: true, force: true });
+      fs.rmSync(tmpAr, { recursive: true, force: true });
     }
   });
 });

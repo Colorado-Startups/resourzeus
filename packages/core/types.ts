@@ -9,6 +9,7 @@ export interface ResourceRecord {
   stage: string;
   substage: string;
   city: string;
+  region?: string;
   type: string;
   description: string;
   tags: string[];
@@ -52,9 +53,13 @@ export interface StageSpec {
 
 export interface RegionSpec {
   label: string;
-  cities: string[];
+  cities?: string[];
   corridor?: string;
   city_corridors?: Record<string, string[]>;
+  locale?: string;
+  country?: string;
+  aliases?: string[];
+  broad?: boolean;
 }
 
 export interface CorridorSpec {
@@ -66,6 +71,9 @@ export interface CorridorSpec {
 export interface TaxonomyDoc {
   schema: string;
   topic?: string;
+  locale?: string;
+  default_region?: string;
+  broad_regions?: string[];
   categories: Record<string, CategorySpec>;
   category_priority: string[];
   category_order: string[];
@@ -106,6 +114,7 @@ export interface MicroBounty {
 export interface AtlasReport {
   schema: string;
   generated_at: string;
+  locale?: string;
   total_resources: number;
   active_resources: number;
   endowed_launch_percent: number;
@@ -147,6 +156,8 @@ export interface ResourzeusConfig {
   attribution?: string;
   repo_url?: string;
   public_url?: string;
+  locale?: string;
+  default_region?: string;
   data_dir?: string;
   taxonomy_path?: string;
   sources_path?: string;
@@ -159,6 +170,10 @@ export interface BundleDoc {
   generated_at: string;
   name: string;
   attribution: string;
+  locale?: string;
+  default_region?: string;
+  broad_regions?: string[];
+  region_aliases?: Record<string, string>;
   count: number;
   active_count: number;
   counts: {

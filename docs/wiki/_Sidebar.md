@@ -1,5 +1,6 @@
 - [Home](Home.md)
 - [Starter Pack Gallery](Starter-Packs.md)
+- [International Regions & Locales](International-Regions.md)
 - [Architecture](Architecture.md)
 - [Atlas Mastery](Atlas-Mastery.md)
 - [Dual MCP Verification](MCP-Verification.md)

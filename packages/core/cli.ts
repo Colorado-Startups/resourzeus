@@ -7,8 +7,17 @@ import { fileURLToPath } from "node:url";
 import { buildDirectory } from "./bundle.ts";
 import { runHarvest } from "./harvest.ts";
 import { runLinkCheck } from "./links.ts";
+import {
+  humanizeRegionSlug,
+  isValidLocaleTag,
+  isValidRegionSlug,
+  normalizeLocaleTag,
+  normalizeRegionSlug,
+} from "./locale.ts";
 import { isStarterPackId, loadStarterPackCatalog, STARTER_PACK_IDS, STARTER_PACK_META } from "./packs.ts";
 import { CannotCheckError, checkTree, runSafetySelfTest } from "./safety.ts";
+import { defaultRegionFor } from "./schema.ts";
+import type { CorridorSpec, RegionSpec, TaxonomyDoc } from "./types.ts";
 import { serializeResourceYaml } from "./yaml.ts";
 
 async function expectedDesktopClientsJson(): Promise<string> {
@@ -46,7 +55,7 @@ Usage:
   node packages/core/cli.ts links [--dry-run] [--limit N] [--root <dir>]
   node packages/core/cli.ts harvest [--dry-run] [--limit N] [--root <dir>]
   node packages/core/cli.ts packs [--json]
-  node packages/core/cli.ts init --pack <${STARTER_PACK_IDS.join("|")}> --dir <target> [--name <title>] [--force]
+  node packages/core/cli.ts init --pack <${STARTER_PACK_IDS.join("|")}> --dir <target> [--name <title>] [--locale <bcp47>] [--regions <slug1,slug2>] [--default-region <slug>] [--force]
 `);
 }
 
@@ -150,6 +159,43 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       console.error(`init: unknown pack ${pack} (available: ${STARTER_PACK_IDS.join(", ")})`);
       return 2;
     }
+    const rawLocale = argValue(rest, "--locale");
+    if (rawLocale !== undefined && !isValidLocaleTag(rawLocale)) {
+      console.error(`init: invalid BCP 47 locale tag ${JSON.stringify(rawLocale)}`);
+      return 2;
+    }
+    const locale = rawLocale !== undefined ? normalizeLocaleTag(rawLocale) : undefined;
+
+    const rawRegions = argValue(rest, "--regions");
+    let customRegionSlugs: string[] | undefined;
+    if (rawRegions !== undefined) {
+      const seen = new Set<string>();
+      const parsed: string[] = [];
+      for (const token of rawRegions.split(",")) {
+        const slug = normalizeRegionSlug(token);
+        if (slug && isValidRegionSlug(slug) && !seen.has(slug)) {
+          seen.add(slug);
+          parsed.push(slug);
+        }
+      }
+      if (parsed.length === 0) {
+        console.error(`init: --regions produced no valid region slugs from ${JSON.stringify(rawRegions)}`);
+        return 2;
+      }
+      customRegionSlugs = parsed;
+    }
+
+    const rawDefaultRegion = argValue(rest, "--default-region");
+    let defaultRegionSlug: string | undefined;
+    if (rawDefaultRegion !== undefined) {
+      const slug = normalizeRegionSlug(rawDefaultRegion);
+      if (!slug || !isValidRegionSlug(slug)) {
+        console.error(`init: invalid --default-region slug ${JSON.stringify(rawDefaultRegion)}`);
+        return 2;
+      }
+      defaultRegionSlug = slug;
+    }
+
     const targetDir = path.resolve(argValue(rest, "--dir") ?? process.cwd());
     const force = rest.includes("--force");
     const meta = STARTER_PACK_META[pack];
@@ -165,33 +211,78 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       console.error(`init: directory already initialized (${targetDir}); pass --force to overwrite`);
       return 2;
     }
+    const packTax = JSON.parse(fs.readFileSync(packPath, "utf8")) as TaxonomyDoc;
+    const customizeTax = Boolean(locale || customRegionSlugs || defaultRegionSlug);
+    if (customRegionSlugs) {
+      if (defaultRegionSlug && !customRegionSlugs.includes(defaultRegionSlug)) {
+        console.error(`init: --default-region ${JSON.stringify(defaultRegionSlug)} must be included in --regions`);
+        return 2;
+      }
+      const resolvedDefault = defaultRegionSlug ?? customRegionSlugs[customRegionSlugs.length - 1];
+      const regions: Record<string, RegionSpec> = {};
+      const corridors: Record<string, CorridorSpec> = {};
+      for (const slug of customRegionSlugs) {
+        const label = humanizeRegionSlug(slug);
+        regions[slug] = {
+          label,
+          cities: [slug],
+          corridor: slug,
+          ...(slug === resolvedDefault ? { broad: true } : {}),
+        };
+        corridors[slug] = { label, geography: `${label} coverage area` };
+      }
+      packTax.regions = regions;
+      packTax.corridors = corridors;
+      packTax.default_region = resolvedDefault;
+      packTax.broad_regions = [resolvedDefault];
+    } else if (defaultRegionSlug) {
+      if (!Object.hasOwn(packTax.regions, defaultRegionSlug)) {
+        console.error(`init: --default-region ${JSON.stringify(defaultRegionSlug)} is not in pack ${pack} regions`);
+        return 2;
+      }
+      packTax.default_region = defaultRegionSlug;
+      packTax.broad_regions = [defaultRegionSlug];
+    }
+    if (locale) {
+      packTax.locale = locale;
+    }
+
     fs.mkdirSync(path.join(targetDir, "data", "resources", meta.sampleStage), { recursive: true });
-    fs.copyFileSync(packPath, taxOut);
-    fs.writeFileSync(
-      configOut,
-      `name: ${JSON.stringify(name)}\ntopic: ${pack}\nattribution: "Resourzeus is an AI directory agent built with Colorado Startups."\n`,
-      "utf8",
-    );
+    if (customizeTax) {
+      fs.writeFileSync(taxOut, `${JSON.stringify(packTax, null, 2)}\n`, "utf8");
+    } else {
+      fs.copyFileSync(packPath, taxOut);
+    }
+
+    const configLines = [
+      `name: ${JSON.stringify(name)}`,
+      `topic: ${pack}`,
+      ...(locale ? [`locale: ${JSON.stringify(locale)}`] : []),
+      ...(defaultRegionSlug ? [`default_region: ${JSON.stringify(defaultRegionSlug)}`] : customRegionSlugs ? [`default_region: ${JSON.stringify(packTax.default_region)}`] : []),
+      `attribution: "Resourzeus is an AI directory agent built with Colorado Startups."`,
+    ];
+    fs.writeFileSync(configOut, `${configLines.join("\n")}\n`, "utf8");
+
+    const resolvedDefaultRegion = defaultRegionFor(packTax, { default_region: defaultRegionSlug });
+    const defaultCity = packTax.regions[resolvedDefaultRegion]?.cities?.[0] ?? resolvedDefaultRegion;
     const samplePath = path.join(targetDir, "data", "resources", meta.sampleStage, "starter-hub.yaml");
     if (!fs.existsSync(samplePath)) {
-      fs.writeFileSync(
-        samplePath,
-        serializeResourceYaml({
-          id: "starter-hub",
-          name: `${name} Starter Listing`,
-          url: "https://example.com/",
-          stage: meta.sampleStage,
-          substage: meta.sampleSubstage,
-          city: "statewide",
-          type: meta.sampleType,
-          description: "Initial verified placeholder listing created during starter pack initialization.",
-          tags: ["starter", pack],
-          source: "starter-pack",
-          status: "active",
-          last_checked: new Date().toISOString().slice(0, 10),
-        }),
-        "utf8",
-      );
+      const sampleRecord: Record<string, unknown> = {
+        id: "starter-hub",
+        name: `${name} Starter Listing`,
+        url: "https://example.com/",
+        stage: meta.sampleStage,
+        substage: meta.sampleSubstage,
+        city: defaultCity,
+        ...(customRegionSlugs || defaultRegionSlug ? { region: resolvedDefaultRegion } : {}),
+        type: meta.sampleType,
+        description: "Initial verified placeholder listing created during starter pack initialization.",
+        tags: ["starter", pack],
+        source: "starter-pack",
+        status: "active",
+        last_checked: new Date().toISOString().slice(0, 10),
+      };
+      fs.writeFileSync(samplePath, serializeResourceYaml(sampleRecord), "utf8");
     }
     console.log(`init: initialized ${pack} pack in ${targetDir}`);
     return 0;

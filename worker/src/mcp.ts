@@ -27,6 +27,10 @@ export interface DirectoryAssetBundle {
   name?: string;
   topic?: string;
   attribution?: string;
+  locale?: string;
+  default_region?: string;
+  broad_regions?: string[];
+  region_aliases?: Record<string, string>;
   count: number;
   active_count: number;
   counts?: Record<string, Record<string, number>>;
@@ -123,7 +127,7 @@ export const PUBLIC_MCP_TOOLS: readonly PublicToolDef[] = [
   },
   {
     name: "by_region",
-    description: "List active resources serving a geographic region or statewide corridor.",
+    description: "List active resources serving a geographic region or broad/statewide corridor.",
     annotations: {
       title: "List Resources By Region",
       readOnlyHint: true,
@@ -190,6 +194,35 @@ function clampLimit(raw: unknown, fallback = 15): number {
   const num = Number(raw ?? fallback);
   if (!Number.isFinite(num) || num < 1) return fallback;
   return Math.min(50, Math.floor(num));
+}
+
+const FOLD_SPECIAL_MAP: Record<string, string> = {
+  ß: "ss",
+  ø: "o",
+  Ø: "o",
+  ł: "l",
+  Ł: "l",
+  đ: "d",
+  Đ: "d",
+  æ: "ae",
+  Æ: "ae",
+  œ: "oe",
+  Œ: "oe",
+  þ: "th",
+  Þ: "th",
+  ð: "d",
+  Ð: "d",
+};
+
+function foldText(raw: string): string {
+  return String(raw ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC")
+    .replace(/[ßøØłŁđĐæÆœŒþÞðÐ]/g, (ch) => FOLD_SPECIAL_MAP[ch] ?? ch)
+    .toLowerCase();
 }
 
 function negotiateVersion(requested: string | null | undefined): string {
@@ -487,11 +520,40 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
     ...active.map((r) => r.category.toLowerCase()),
     ...Object.keys(bundle.counts?.category ?? {}).map((k) => k.toLowerCase()),
   ]);
-  const knownRegions = new Set([
-    "statewide",
+  const broadRegions = new Set<string>(
+    Array.isArray(bundle.broad_regions)
+      ? bundle.broad_regions.map((r) => r.toLowerCase())
+      : bundle.default_region
+        ? [bundle.default_region.toLowerCase()]
+        : ["statewide"],
+  );
+  const knownRegions = new Set<string>([
+    ...broadRegions,
     ...active.map((r) => r.region.toLowerCase()),
     ...Object.keys(bundle.counts?.region ?? {}).map((k) => k.toLowerCase()),
   ]);
+  const foldedRegionLookup = new Map<string, string>();
+  for (const slug of knownRegions) {
+    foldedRegionLookup.set(slug, slug);
+    const folded = foldText(slug);
+    if (folded && !foldedRegionLookup.has(folded)) foldedRegionLookup.set(folded, slug);
+  }
+  const aliasLookup = new Map<string, string>();
+  for (const [alias, canonical] of Object.entries(bundle.region_aliases ?? {})) {
+    const canonLower = String(canonical).toLowerCase();
+    if (!knownRegions.has(canonLower)) continue;
+    const aliasLower = alias.trim().toLowerCase();
+    const aliasFolded = foldText(alias);
+    if (aliasLower && !aliasLookup.has(aliasLower)) aliasLookup.set(aliasLower, canonLower);
+    if (aliasFolded && !aliasLookup.has(aliasFolded)) aliasLookup.set(aliasFolded, canonLower);
+  }
+  const resolveRegionQuery = (raw: string): string => {
+    const trimmed = raw.trim().toLowerCase();
+    if (!trimmed) return "";
+    if (knownRegions.has(trimmed)) return trimmed;
+    const folded = foldText(trimmed);
+    return aliasLookup.get(trimmed) ?? aliasLookup.get(folded) ?? foldedRegionLookup.get(folded) ?? "";
+  };
   const knownStages = new Set([
     ...stageOrder,
     ...active.map((r) => r.stage.toLowerCase()),
@@ -499,19 +561,20 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
   ]);
 
   if (canonicalName === "search_resources") {
-    const query = String(args.query ?? "").trim().toLowerCase();
+    const query = foldText(String(args.query ?? ""));
     const tokens = query.split(/\s+/).filter(Boolean);
     const category = String(args.category ?? "").trim().toLowerCase();
     const stage = String(args.stage ?? "").trim().toLowerCase();
-    const region = String(args.region ?? "").trim().toLowerCase();
+    const rawRegion = String(args.region ?? "").trim();
+    const region = rawRegion ? resolveRegionQuery(rawRegion) : "";
     const limit = clampLimit(args.limit, 15);
     const matches = active
       .filter((r) => {
         if (category && r.category.toLowerCase() !== category) return false;
         if (stage && r.stage.toLowerCase() !== stage) return false;
-        if (region && r.region.toLowerCase() !== region) return false;
+        if (rawRegion && (!region || r.region.toLowerCase() !== region)) return false;
         if (tokens.length === 0) return true;
-        const haystack = `${r.name} ${r.description} ${r.city} ${r.region} ${r.category} ${r.type} ${r.tags.join(" ")}`.toLowerCase();
+        const haystack = foldText(`${r.name} ${r.description} ${r.city} ${r.region} ${r.category} ${r.type} ${r.tags.join(" ")}`);
         return tokens.every((token) => haystack.includes(token));
       })
       .slice(0, limit)
@@ -522,7 +585,8 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
   if (canonicalName === "guided_path") {
     const stage = String(args.stage ?? "").trim().toLowerCase();
     const category = String(args.category ?? "").trim().toLowerCase();
-    const region = String(args.region ?? "").trim().toLowerCase();
+    const rawRegion = String(args.region ?? "").trim();
+    const region = rawRegion ? resolveRegionQuery(rawRegion) : "";
     const limit = clampLimit(args.limit, 15);
     const rankStage = (s: string) => {
       const idx = stageOrder.indexOf(s.toLowerCase());
@@ -532,7 +596,7 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
       .filter((r) => {
         if (stage && r.stage.toLowerCase() !== stage) return false;
         if (category && r.category.toLowerCase() !== category) return false;
-        if (region && r.region.toLowerCase() !== region) return false;
+        if (rawRegion && (!region || r.region.toLowerCase() !== region)) return false;
         return true;
       })
       .sort((a, b) => rankStage(a.stage) - rankStage(b.stage) || a.name.localeCompare(b.name))
@@ -554,19 +618,20 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
   }
 
   if (canonicalName === "by_region") {
-    const region = String(args.region ?? "").trim().toLowerCase();
-    if (!region) {
+    const rawRegion = String(args.region ?? "").trim();
+    if (!rawRegion) {
       return toolReply(id, { error: "Missing required argument: region" }, true, protocolVersion, rawName);
     }
-    if (!knownRegions.has(region)) {
+    const resolved = resolveRegionQuery(rawRegion);
+    if (!resolved) {
       return toolReply(id, { region: "unknown", total: 0, resources: [] }, false, protocolVersion, rawName);
     }
     const limit = clampLimit(args.limit, 25);
     const matches = active
-      .filter((r) => r.region.toLowerCase() === region || r.region === "statewide")
+      .filter((r) => r.region.toLowerCase() === resolved || broadRegions.has(r.region.toLowerCase()))
       .slice(0, limit)
       .map(summarizeRecord);
-    return toolReply(id, { region, total: matches.length, resources: matches }, false, protocolVersion, rawName);
+    return toolReply(id, { region: resolved, total: matches.length, resources: matches }, false, protocolVersion, rawName);
   }
 
   if (canonicalName === "resource_details") {

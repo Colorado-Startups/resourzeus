@@ -4,14 +4,28 @@
 import fs from "node:fs";
 import path from "node:path";
 import { buildAtlasReport, classifyRecordQuality } from "./atlas.ts";
+import {
+  DEFAULT_LOCALE,
+  formatLocaleDate,
+  formatLocaleNumber,
+  formatLocalePercent,
+  isValidLocaleTag,
+  normalizePlaceKey,
+  normalizeRegionSlug,
+  resolveDirectoryLocale,
+  textDirectionForLocale,
+} from "./locale.ts";
 import { isStarterPackId } from "./packs.ts";
 import { checkTree } from "./safety.ts";
 import {
+  broadRegionsFor,
   canonicalDomain,
   canonicalUrl,
   categoryFor,
   cityRegionMap,
   corridorsFor,
+  defaultCorridorFor,
+  defaultRegionFor,
   regionFor,
   validateRecord,
   validateTaxonomy,
@@ -80,6 +94,8 @@ export function loadConfig(root: string): ResourzeusConfig {
     attribution: String(raw.attribution ?? "Resourzeus is an AI directory agent built with Colorado Startups."),
     repo_url: raw.repo_url ? String(raw.repo_url) : undefined,
     public_url: raw.public_url ? String(raw.public_url) : undefined,
+    locale: raw.locale ? String(raw.locale) : undefined,
+    default_region: raw.default_region ? String(raw.default_region) : undefined,
     data_dir: raw.data_dir ? String(raw.data_dir) : undefined,
     taxonomy_path: raw.taxonomy_path ? String(raw.taxonomy_path) : undefined,
     sources_path: raw.sources_path ? String(raw.sources_path) : undefined,
@@ -107,6 +123,8 @@ export function renderAiMarkdown(bundle: BundleDoc, categoriesDoc: Record<string
     "",
     "| Metric | Count |",
     "| --- | ---: |",
+    `| Locale | \`${bundle.locale ?? DEFAULT_LOCALE}\` |`,
+    `| Default Region | \`${bundle.default_region ?? "statewide"}\` |`,
     `| Resources | ${bundle.count} |`,
     `| Active | ${bundle.active_count} |`,
     `| Categories | ${Object.keys(categories).length} |`,
@@ -205,6 +223,7 @@ function renderStaticAppJs(): string {
   }
 
   let items = [];
+  const numFmt = new Intl.NumberFormat(document.documentElement.lang || "en-US");
   function renderList() {
     if (!listEl) return;
     const q = (searchEl?.value || "").trim().toLowerCase();
@@ -217,7 +236,7 @@ function renderStaticAppJs(): string {
       if (!q) return true;
       return [it.name, it.description, it.city, ...(it.tags || [])].join(" ").toLowerCase().includes(q);
     });
-    if (countEl) countEl.textContent = matched.length + " matching active listings";
+    if (countEl) countEl.textContent = numFmt.format(matched.length) + " matching active listings";
     listEl.innerHTML = "";
     for (const it of matched.slice(0, 40)) {
       const li = document.createElement("li");
@@ -255,6 +274,8 @@ function renderStaticHtml(
   atlas: AtlasReport,
   config: ResourzeusConfig,
 ): string {
+  const locale = bundle.locale ?? DEFAULT_LOCALE;
+  const dir = textDirectionForLocale(locale);
   const categories = (categoriesDoc.categories ?? {}) as Record<string, { label?: string; count?: number }>;
   const regions = (categoriesDoc.regions ?? {}) as Record<string, { label?: string }>;
   const categoryOrder = Array.isArray(categoriesDoc.category_order)
@@ -270,7 +291,7 @@ function renderStaticHtml(
           const cell = cellMap.get(`${cat}::${reg}`);
           const count = cell?.count ?? 0;
           const band = cell?.band ?? "uncharted";
-          return `<td><span class="cell ${esc(band)}" title="${esc(band)}">${count}</span></td>`;
+          return `<td><span class="cell ${esc(band)}" title="${esc(band)}">${esc(formatLocaleNumber(count, locale))}</span></td>`;
         })
         .join("");
       return `<tr><th scope="row">${esc(categories[cat]?.label ?? cat)}</th>${cells}</tr>`;
@@ -294,14 +315,14 @@ function renderStaticHtml(
     .join("");
 
   const catOptions = categoryOrder
-    .map((c) => `<option value="${esc(c)}">${esc(categories[c]?.label ?? c)} (${categories[c]?.count ?? 0})</option>`)
+    .map((c) => `<option value="${esc(c)}">${esc(categories[c]?.label ?? c)} (${esc(formatLocaleNumber(categories[c]?.count ?? 0, locale))})</option>`)
     .join("");
   const regOptions = regionKeys
     .map((r) => `<option value="${esc(r)}">${esc(regions[r]?.label ?? r)}</option>`)
     .join("");
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${esc(locale)}" dir="${esc(dir)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -315,7 +336,7 @@ function renderStaticHtml(
   <div class="bar">
     <div>
       <h1>${esc(config.name)}</h1>
-      <p class="meta">${esc(bundle.attribution)}</p>
+      <p class="meta">${esc(bundle.attribution)} | ${esc(formatLocaleDate(bundle.generated_at, locale))}</p>
     </div>
     <div class="controls">
       <button id="open-ai" class="btn" type="button">Connect AI Desktop</button>
@@ -325,10 +346,10 @@ function renderStaticHtml(
   </div>
 
   <div class="kpis">
-    <div class="kpi"><strong>${bundle.active_count}</strong> active listings</div>
-    <div class="kpi"><strong>${atlas.endowed_launch_percent}%</strong> Atlas mastery</div>
-    <div class="kpi"><strong>${atlas.covered_cells} / ${atlas.total_cells}</strong> cells covered</div>
-    <div class="kpi"><strong>${atlas.quality_counts.gold_cited}</strong> Gold cited records</div>
+    <div class="kpi"><strong>${esc(formatLocaleNumber(bundle.active_count, locale))}</strong> active listings</div>
+    <div class="kpi"><strong>${esc(formatLocalePercent(atlas.endowed_launch_percent, locale))}</strong> Atlas mastery</div>
+    <div class="kpi"><strong>${esc(formatLocaleNumber(atlas.covered_cells, locale))} / ${esc(formatLocaleNumber(atlas.total_cells, locale))}</strong> cells covered</div>
+    <div class="kpi"><strong>${esc(formatLocaleNumber(atlas.quality_counts.gold_cited, locale))}</strong> Gold cited records</div>
   </div>
 
   <section id="atlas-hud" class="card" aria-label="Atlas Mastery progress">
@@ -354,7 +375,7 @@ function renderStaticHtml(
       <a class="btn-sec" href="/resources.json">resources.json</a>
       <a class="btn-sec" href="/resources-ai.md">resources-ai.md</a>
     </div>
-    <p id="match-count" class="meta">${bundle.active_count} active listings</p>
+    <p id="match-count" class="meta">${esc(formatLocaleNumber(bundle.active_count, locale))} active listings</p>
     <ul id="results" class="list"></ul>
   </section>
 
@@ -390,6 +411,30 @@ export function buildDirectory(options: {
   const config = loadConfig(root);
   const taxonomy = loadTaxonomy(root, config);
   const errors = validateTaxonomy(taxonomy);
+  if (config.locale !== undefined && !isValidLocaleTag(config.locale)) {
+    errors.push(`resourzeus.config.yaml: locale ${JSON.stringify(config.locale)} must be a valid BCP 47 locale tag`);
+  }
+  if (config.default_region !== undefined && !Object.hasOwn(taxonomy.regions ?? {}, config.default_region)) {
+    errors.push(`resourzeus.config.yaml: default_region ${JSON.stringify(config.default_region)} is not in taxonomy.regions`);
+  }
+  const locale = resolveDirectoryLocale(config, taxonomy);
+  const defaultRegion = defaultRegionFor(taxonomy, config);
+  const broadRegions = broadRegionsFor(taxonomy);
+  const canonicalRegionKeys = new Set(Object.keys(taxonomy.regions ?? {}));
+  const regionAliasesPairs: Array<[string, string]> = [];
+  const seenAliasKeys = new Set<string>();
+  for (const [slug, spec] of Object.entries(taxonomy.regions ?? {})) {
+    for (const candidate of [spec?.label, ...(spec?.aliases ?? [])]) {
+      if (typeof candidate !== "string" || !candidate.trim()) continue;
+      for (const key of [normalizePlaceKey(candidate), normalizeRegionSlug(candidate)]) {
+        if (!key || key === slug || canonicalRegionKeys.has(key) || seenAliasKeys.has(key)) continue;
+        seenAliasKeys.add(key);
+        regionAliasesPairs.push([key, slug]);
+      }
+    }
+  }
+  regionAliasesPairs.sort((a, b) => a[0].localeCompare(b[0]));
+  const regionAliases = Object.fromEntries(regionAliasesPairs);
 
   const dataDir = path.resolve(root, config.data_dir ?? "data/resources");
   const yamlFiles = listYamlFiles(dataDir);
@@ -428,7 +473,7 @@ export function buildDirectory(options: {
     if (res.errors.length > 0) continue;
 
     const record = parsed as unknown as ResourceRecord;
-    const region = regionFor(record, taxonomy, cityMap) ?? "statewide";
+    const region = regionFor(record, taxonomy, cityMap) ?? defaultRegion;
     const corridors = corridorsFor(record, region, taxonomy);
     const category = categoryFor(record, taxonomy);
 
@@ -436,7 +481,7 @@ export function buildDirectory(options: {
       ...record,
       category,
       region,
-      corridor: corridors[0] ?? "statewide",
+      corridor: corridors[0] ?? defaultCorridorFor(taxonomy, region),
       corridors,
       quality_tier: "draft",
     };
@@ -496,6 +541,10 @@ export function buildDirectory(options: {
     generated_at: generatedAt,
     name: config.name,
     attribution: config.attribution ?? "Resourzeus is an AI directory agent built with Colorado Startups.",
+    locale,
+    default_region: defaultRegion,
+    broad_regions: broadRegions,
+    ...(regionAliasesPairs.length > 0 ? { region_aliases: regionAliases } : {}),
     count: enriched.length,
     active_count: activeCount,
     counts: {
@@ -511,6 +560,9 @@ export function buildDirectory(options: {
   const categoriesOut: Record<string, unknown> = {
     schema: "colorado-startups.resources.categories/v1",
     generated_at: generatedAt,
+    locale,
+    default_region: defaultRegion,
+    broad_regions: broadRegions,
     category_order: taxonomy.category_order,
     categories: Object.fromEntries(
       Object.entries(taxonomy.categories).map(([slug, data]) => [
@@ -522,7 +574,15 @@ export function buildDirectory(options: {
     regions: Object.fromEntries(
       Object.entries(taxonomy.regions).map(([slug, data]) => [
         slug,
-        { label: data.label, corridor: data.corridor ?? "statewide", count: bundle.counts.region[slug] ?? 0 },
+        {
+          label: data.label,
+          corridor: data.corridor ?? defaultCorridorFor(taxonomy, slug),
+          ...(data.locale ? { locale: data.locale } : {}),
+          ...(data.country ? { country: data.country } : {}),
+          ...(data.broad !== undefined ? { broad: data.broad } : {}),
+          ...(data.aliases?.length ? { aliases: data.aliases } : {}),
+          count: bundle.counts.region[slug] ?? 0,
+        },
       ]),
     ),
     corridors: Object.fromEntries(
@@ -553,7 +613,12 @@ export function buildDirectory(options: {
       summaryLines: [`safety: ${safetyFindings.length} finding(s) block public bundle write`],
     };
   }
-  const atlas = buildAtlasReport(enriched, taxonomy, { safetyClean, mcpLive: options.mcpLive, linkHealth });
+  const atlas = buildAtlasReport(enriched, taxonomy, {
+    safetyClean,
+    mcpLive: options.mcpLive,
+    linkHealth,
+    locale,
+  });
   const aiMd = renderAiMarkdown(bundle, categoriesOut, config);
 
   if (options.write) {

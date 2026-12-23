@@ -2,9 +2,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { detectPromptInjection, embeddedUrls, isPublicHttpUrl } from "./safety.ts";
-import { canonicalUrl } from "./schema.ts";
+import { canonicalUrl, defaultRegionFor } from "./schema.ts";
 import { serializeResourceYaml } from "./yaml.ts";
-import type { BundleDoc } from "./types.ts";
+import type { BundleDoc, TaxonomyDoc } from "./types.ts";
 
 const KEYWORDS =
   /\b(accelerator|incubator|grant|fund|funding|capital|venture|startup|entrepreneur|innovation|small business|sbdc|mentor|coworking|commercialization|program|resource|pitch|event|ecosystem|sponsor|angel)\b/i;
@@ -151,18 +151,18 @@ export async function fetchPage(url: string, userAgent: string, maxRedirects = 5
   throw new Error(`too many redirects fetching ${url}`);
 }
 
-function defaultDiscoveryTarget(root: string): { stage: string; substage: string } {
+function defaultDiscoveryTarget(root: string): { stage: string; substage: string; city: string; region?: string } {
   const taxPath = path.join(root, "taxonomy.json");
-  if (!fs.existsSync(taxPath)) return { stage: "support", substage: "organizations" };
+  if (!fs.existsSync(taxPath)) return { stage: "support", substage: "organizations", city: "statewide" };
   try {
-    const tax = JSON.parse(fs.readFileSync(taxPath, "utf8")) as {
-      stages?: Record<string, { substages?: Record<string, string> }>;
-    };
+    const tax = JSON.parse(fs.readFileSync(taxPath, "utf8")) as TaxonomyDoc;
     const stage = tax.stages?.support ? "support" : Object.keys(tax.stages ?? {})[0] ?? "support";
     const substage = Object.keys(tax.stages?.[stage]?.substages ?? {})[0] ?? "organizations";
-    return { stage, substage };
+    const region = defaultRegionFor(tax);
+    const city = tax.regions?.[region]?.cities?.[0] ?? region;
+    return { stage, substage, city, region };
   } catch {
-    return { stage: "support", substage: "organizations" };
+    return { stage: "support", substage: "organizations", city: "statewide" };
   }
 }
 
@@ -245,7 +245,8 @@ export async function runHarvest(options: {
           url: anchor.url,
           stage: discoveryTarget.stage,
           substage: discoveryTarget.substage,
-          city: "statewide",
+          city: discoveryTarget.city,
+          ...(discoveryTarget.region ? { region: discoveryTarget.region } : {}),
           type: inferType(clean),
           description,
           tags: ["discovery"],
