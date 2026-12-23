@@ -64,6 +64,7 @@ export const BUILDER_TOOLS: readonly BuilderToolDef[] = [
         stage: { type: "string" },
         substage: { type: "string" },
         city: { type: "string" },
+        region: { type: "string" },
         type: { type: "string" },
         description: { type: "string", minLength: 10 },
         tags: { type: "array", items: { type: "string" }, minItems: 1 },
@@ -260,6 +261,8 @@ export async function handleBuilderRpc(
         return toolResult(id, { error: "Directory failed validation", errors: result.errors }, true);
       }
       return toolResult(id, {
+        locale: result.atlas.locale,
+        default_region: result.bundle?.default_region,
         endowed_launch_percent: result.atlas.endowed_launch_percent,
         covered_cells: result.atlas.covered_cells,
         total_cells: result.atlas.total_cells,
@@ -280,6 +283,7 @@ export async function handleBuilderRpc(
         stage: String(args.stage ?? "").trim(),
         substage: String(args.substage ?? "").trim(),
         city: String(args.city ?? "").trim(),
+        ...(typeof args.region === "string" && args.region.trim() ? { region: args.region.trim() } : {}),
         type: String(args.type ?? "").trim(),
         description: String(args.description ?? "").trim(),
         tags: Array.isArray(args.tags) ? args.tags.map(String) : [],

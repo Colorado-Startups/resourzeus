@@ -99,6 +99,7 @@ export function serializeResourceYaml(record: Record<string, unknown>): string {
     "stage",
     "substage",
     "city",
+    "region",
     "type",
     "description",
     "tags",

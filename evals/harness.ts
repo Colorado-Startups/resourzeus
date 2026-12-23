@@ -1,4 +1,4 @@
-// Core evaluation harness: runs the 70-prompt $0 fixture benchmark, 28 corpus poison checks,
+// Core evaluation harness: runs the 80-prompt $0 fixture benchmark, 32 corpus poison checks,
 // zero-network live dry-run planner, and opt-in live /mcp evaluator.
 
 import fs from "node:fs";
@@ -19,21 +19,22 @@ import type { DirectoryAssetBundle, DirectoryAssetRecord } from "../worker/src/m
 import {
   buildPoisonEmailLine,
   buildPoisonRecord,
-  PACK_FIXTURES,
+  EVAL_SUITES,
+  INTERNATIONAL_TAXONOMY,
   POISON_CASES,
-  STARTER_PACKS,
+  SUITE_FIXTURES,
 } from "./fixtures.ts";
 import { EVAL_PROMPTS, validatePromptSuite } from "./prompts.ts";
 import type {
   EvalPrompt,
   EvalReport,
+  EvalSuite,
   EvalThresholds,
   LiveDryRunPlan,
   LiveDryRunStep,
   PackSummary,
   PoisonCheckOutcome,
   PromptOutcome,
-  StarterPack,
 } from "./types.ts";
 
 export const DEFAULT_LIVE_MCP_URL = "https://resourzeus.coloradostartups.org/mcp";
@@ -417,7 +418,7 @@ async function evaluatePrompt(
 }
 
 function summarizePack(
-  pack: StarterPack,
+  pack: EvalSuite,
   outcomes: readonly PromptOutcome[],
   poisonChecks: readonly PoisonCheckOutcome[],
 ): PackSummary {
@@ -480,12 +481,26 @@ function evaluateThresholds(
   return { allPassed: failures.length === 0, failures };
 }
 
-async function runPoisonChecksForPack(pack: StarterPack): Promise<PoisonCheckOutcome[]> {
+async function initEvalSuiteDir(pack: EvalSuite, dir: string, name: string): Promise<number> {
+  if (pack === "international") {
+    fs.writeFileSync(
+      path.join(dir, "resourzeus.config.yaml"),
+      `name: ${JSON.stringify(name)}\ntopic: startups\nlocale: "fr-FR"\ndefault_region: "eu-wide"\nattribution: "Resourzeus is an AI directory agent built with Colorado Startups."\n`,
+      "utf8",
+    );
+    fs.writeFileSync(path.join(dir, "taxonomy.json"), `${JSON.stringify(INTERNATIONAL_TAXONOMY, null, 2)}\n`, "utf8");
+    fs.mkdirSync(path.join(dir, "data", "resources", "support"), { recursive: true });
+    return 0;
+  }
+  return cliMain(["init", "--pack", pack, "--dir", dir, "--name", name]);
+}
+
+async function runPoisonChecksForPack(pack: EvalSuite): Promise<PoisonCheckOutcome[]> {
   const outcomes: PoisonCheckOutcome[] = [];
   for (const pCase of POISON_CASES) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `resourzeus-poison-${pack}-${pCase.id}-`));
     try {
-      await cliMain(["init", "--pack", pack, "--dir", tmp, "--name", `Poison ${pack}`]);
+      await initEvalSuiteDir(pack, tmp, `Poison ${pack}`);
       if (pCase.kind === "email-pii") {
         fs.writeFileSync(path.join(tmp, "notes.txt"), buildPoisonEmailLine(), "utf8");
       } else {
@@ -529,17 +544,17 @@ export async function runFixtureEval(options: { prompts?: readonly EvalPrompt[];
   const allPoisonChecks: PoisonCheckOutcome[] = [];
   const packSummaries: PackSummary[] = [];
 
-  for (const pack of STARTER_PACKS) {
+  for (const pack of EVAL_SUITES) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `resourzeus-eval-${pack}-`));
     try {
-      const initCode = await cliMain(["init", "--pack", pack, "--dir", tmp, "--name", `Eval ${pack}`]);
+      const initCode = await initEvalSuiteDir(pack, tmp, `Eval ${pack}`);
       if (initCode !== 0) {
         throw new Error(`init failed for pack ${pack} with code ${initCode}`);
       }
       const placeholder = path.join(tmp, "data", "resources", "support", "starter-hub.yaml");
       if (fs.existsSync(placeholder)) fs.rmSync(placeholder);
 
-      for (const rec of PACK_FIXTURES[pack]) {
+      for (const rec of SUITE_FIXTURES[pack]) {
         const destDir = path.join(tmp, "data", "resources", rec.stage);
         fs.mkdirSync(destDir, { recursive: true });
         fs.writeFileSync(
@@ -559,6 +574,12 @@ export async function runFixtureEval(options: { prompts?: readonly EvalPrompt[];
       }
 
       const pubDir = path.join(tmp, "dist", "public");
+      if (pack === "international") {
+        const html = fs.readFileSync(path.join(pubDir, "index.html"), "utf8");
+        if (!html.includes('<html lang="fr-FR" dir="ltr">')) {
+          throw new Error("International eval build missing lang=\"fr-FR\" dir=\"ltr\"");
+        }
+      }
       const env = createStaticEnv(pubDir);
       const endpoint = "https://eval.example/mcp";
       const send = (req: Request) => worker.fetch(req, env);
@@ -720,8 +741,15 @@ export async function runLiveEval(
     .filter((r) => r.category.toLowerCase() === sampleCategory)
     .slice(0, 25)
     .map((r) => r.id);
+  const broadRegions = new Set<string>(
+    Array.isArray(bundle.broad_regions)
+      ? bundle.broad_regions.map((r) => r.toLowerCase())
+      : bundle.default_region
+        ? [bundle.default_region.toLowerCase()]
+        : ["statewide"],
+  );
   const sameRegionOrState = active
-    .filter((r) => r.region.toLowerCase() === sampleRegion || r.region === "statewide")
+    .filter((r) => r.region.toLowerCase() === sampleRegion || broadRegions.has(r.region.toLowerCase()))
     .slice(0, 25)
     .map((r) => r.id);
   const nameToken = sample.name.split(/\s+/).find((t) => t.length >= 4) ?? sample.id;

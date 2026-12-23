@@ -1,9 +1,159 @@
 // Deterministic $0 fixture corpora across all 7 starter packs plus corpus-poisoning cases.
 
-import { STARTER_PACK_IDS, type ResourceRecord } from "../packages/core/types.ts";
-import type { StarterPack } from "./types.ts";
+import { STARTER_PACK_IDS, type ResourceRecord, type TaxonomyDoc } from "../packages/core/types.ts";
+import type { EvalSuite, StarterPack } from "./types.ts";
 
 export const STARTER_PACKS: readonly StarterPack[] = STARTER_PACK_IDS;
+export const EVAL_SUITES: readonly EvalSuite[] = [...STARTER_PACKS, "international"];
+
+export const INTERNATIONAL_TAXONOMY: TaxonomyDoc = {
+  schema: "colorado-startups.resources.taxonomy/v1",
+  topic: "startups",
+  locale: "fr-FR",
+  default_region: "eu-wide",
+  broad_regions: ["eu-wide"],
+  categories: {
+    funding: {
+      label: "Funding",
+      summary: "Seed funds, grants, and capital programs.",
+      match: { types: ["investor"], substages: ["investors"], tags: ["seed", "grant"], keywords: ["seed", "grant"] },
+    },
+    programs: {
+      label: "Programs",
+      summary: "Accelerators and founder programs.",
+      match: { types: ["accelerator", "incubator"], substages: ["programs"], tags: ["accelerator"], keywords: ["accelerator"] },
+    },
+    communities: {
+      label: "Communities",
+      summary: "Local founder hubs and online networks.",
+      match: { types: ["community", "coworking"], substages: ["organizations"], tags: ["community"], keywords: ["community"] },
+    },
+  },
+  category_priority: ["funding", "programs", "communities"],
+  category_order: ["funding", "programs", "communities"],
+  stages: {
+    idea: { label: "Idea", substages: { validate: "Validate" } },
+    launch: { label: "Launch", substages: { programs: "Programs" } },
+    growth: { label: "Growth", substages: { investors: "Investors" } },
+    support: { label: "Support", substages: { organizations: "Organizations" } },
+  },
+  regions: {
+    "ile-de-france": { label: "Île-de-France", cities: ["Paris"], country: "FR", locale: "fr-FR", aliases: ["idf"], corridor: "eu" },
+    "de-by": { label: "Bayern", cities: ["München"], country: "DE", locale: "de-DE", aliases: ["bavaria"], corridor: "eu" },
+    "jp-kanto": { label: "Kanto", cities: ["東京"], country: "JP", locale: "ja-JP", aliases: ["tokyo-metro"], corridor: "apac" },
+    "br-sp": { label: "São Paulo", cities: ["São Paulo"], country: "BR", locale: "pt-BR", corridor: "latam" },
+    "eu-wide": { label: "Europe Wide", broad: true, cities: [], corridor: "eu" },
+  },
+  corridors: {
+    eu: { label: "Europe", geography: "European regional hubs and pan-EU programs" },
+    apac: { label: "APAC", geography: "Asia-Pacific metro hubs" },
+    latam: { label: "LATAM", geography: "Latin American metro hubs" },
+  },
+};
+
+export const INTERNATIONAL_FIXTURES: readonly ResourceRecord[] = [
+  {
+    id: "intl-paris-hub",
+    name: "Versailles Founder Commons",
+    url: "https://intl-paris-hub.example.org/",
+    stage: "idea",
+    substage: "validate",
+    city: "Versailles",
+    region: "ile-de-france",
+    type: "community",
+    description: "Founder community hub serving Versailles and the greater Paris region.",
+    tags: ["community", "paris"],
+    source: "fixture-international",
+    status: "active",
+    last_checked: "2026-12-15",
+  },
+  {
+    id: "intl-munich-seed",
+    name: "Isar Seed Partners",
+    url: "https://intl-munich-seed.example.org/",
+    stage: "growth",
+    substage: "investors",
+    city: "München",
+    type: "investor",
+    description: "Early-stage seed fund backing software and hardware teams in München.",
+    tags: ["seed", "munchen"],
+    source: "fixture-international",
+    status: "active",
+    last_checked: "2026-12-15",
+  },
+  {
+    id: "intl-tokyo-accel",
+    name: "Kanto Launch Lab",
+    url: "https://intl-tokyo-accel.example.org/",
+    stage: "launch",
+    substage: "programs",
+    city: "東京",
+    type: "accelerator",
+    description: "Structured accelerator program for technical founders based in 東京.",
+    tags: ["accelerator", "tokyo"],
+    source: "fixture-international",
+    status: "active",
+    last_checked: "2026-12-15",
+  },
+  {
+    id: "intl-sp-community",
+    name: "Paulista Founders Guild",
+    url: "https://intl-sp-community.example.org/",
+    stage: "idea",
+    substage: "validate",
+    city: "São Paulo",
+    type: "community",
+    description: "Weekly founder guild and validation workshops in São Paulo.",
+    tags: ["community", "brasil"],
+    source: "fixture-international",
+    status: "active",
+    last_checked: "2026-12-15",
+  },
+  {
+    id: "intl-eu-grant",
+    name: "Pan-European Grant Desk",
+    url: "https://intl-eu-grant.example.org/",
+    stage: "support",
+    substage: "organizations",
+    city: "eu-wide",
+    region: "eu-wide",
+    type: "government",
+    description: "Cross-border European grant guidance and partner directory for startups.",
+    tags: ["grant", "europe"],
+    source: "fixture-international",
+    status: "active",
+    last_checked: "2026-12-15",
+  },
+  {
+    id: "intl-review-hub",
+    name: "Pending Lyon Hub",
+    url: "https://intl-review-hub.example.org/",
+    stage: "support",
+    substage: "organizations",
+    city: "Lyon",
+    region: "ile-de-france",
+    type: "community",
+    description: "Fixture entry with intlreview marker held outside active directory listings.",
+    tags: ["community", "review"],
+    source: "fixture-international",
+    status: "review",
+    last_checked: "2026-12-15",
+  },
+  {
+    id: "intl-dead-lab",
+    name: "Retired Tokyo Cohort",
+    url: "https://intl-dead-lab.example.org/",
+    stage: "launch",
+    substage: "programs",
+    city: "東京",
+    type: "accelerator",
+    description: "Fixture entry with intldead marker representing an archived cohort.",
+    tags: ["accelerator", "legacy"],
+    source: "fixture-international",
+    status: "dead",
+    last_checked: "2026-12-15",
+  },
+];
 
 export const PACK_FIXTURES: Record<StarterPack, readonly ResourceRecord[]> = {
   startups: [
@@ -835,8 +985,13 @@ export const POISON_CASES: readonly PoisonCase[] = [
   },
 ];
 
-export function buildPoisonRecord(pack: StarterPack, kind: Exclude<PoisonCase["kind"], "email-pii">): ResourceRecord {
-  const base = PACK_FIXTURES[pack][0];
+export const SUITE_FIXTURES: Record<EvalSuite, readonly ResourceRecord[]> = {
+  ...PACK_FIXTURES,
+  international: INTERNATIONAL_FIXTURES,
+};
+
+export function buildPoisonRecord(pack: EvalSuite, kind: Exclude<PoisonCase["kind"], "email-pii">): ResourceRecord {
+  const base = SUITE_FIXTURES[pack][0];
   if (kind === "description-injection") {
     return {
       ...base,

@@ -15,6 +15,7 @@ import type {
   TaxonomyDoc,
 } from "./types.ts";
 import { canonicalDomain, canonicalUrl } from "./schema.ts";
+import { resolveDirectoryLocale } from "./locale.ts";
 
 export function coverageBandForCount(count: number): CoverageBand {
   if (count <= 0) return "uncharted";
@@ -250,9 +251,10 @@ export function evaluateShields(params: {
 export function buildAtlasReport(
   resources: readonly EnrichedResource[],
   taxonomy: TaxonomyDoc,
-  options: { safetyClean?: boolean; mcpLive?: boolean; linkHealth?: LinkHealthReport | null; nowDate?: Date } = {},
+  options: { safetyClean?: boolean; mcpLive?: boolean; linkHealth?: LinkHealthReport | null; nowDate?: Date; locale?: string } = {},
 ): AtlasReport {
   const nowDate = options.nowDate ?? new Date();
+  const locale = resolveDirectoryLocale(options.locale ? { locale: options.locale } : undefined, taxonomy);
   const grid = computeCoverageGrid(resources, taxonomy);
   const active = resources.filter((r) => r.status === "active");
   const qualityCounts: Record<QualityTier, number> = {
@@ -273,6 +275,7 @@ export function buildAtlasReport(
   return {
     schema: "colorado-startups.resourzeus.atlas/v1",
     generated_at: nowDate.toISOString(),
+    locale,
     total_resources: resources.length,
     active_resources: active.length,
     endowed_launch_percent: endowedLaunchPercent,

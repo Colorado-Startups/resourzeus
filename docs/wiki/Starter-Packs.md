@@ -35,9 +35,10 @@ flowchart LR
 node packages/core/cli.ts packs                      # Print Markdown gallery table
 node packages/core/cli.ts packs --json               # Print machine-readable pack catalog
 node packages/core/cli.ts init --pack civic --dir ./my-civic-directory --name "Civic Directory"
-npm run eval                                         # Verify 70 prompts + 28 poison checks across all 7 packs
+node packages/core/cli.ts init --pack startups --dir ./fr-dir --locale fr-FR --regions ile-de-france,lyon-metro,national --default-region national
+npm run eval                                         # Verify 80 prompts + 32 poison checks across 7 packs + international
 ```
 
 Every pack schema is registered in `packages/core/types.ts` (`STARTER_PACK_IDS`) and `packages/core/packs.ts` (`STARTER_PACK_META`), validated by `validateTaxonomy()` in `packages/core/schema.ts`, wired into the desktop starter pack selector (`desktop/src/index.html` and `desktop/src-tauri/src/lib.rs`), and guarded against unknown or path-traversal `--pack` values in `packages/core/cli.ts`.
 
-See [Evals Harness](Evals-Harness.md), [Atlas Mastery](Atlas-Mastery.md), and [Home](Home.md).
+See [International Regions & Locales](International-Regions.md), [Evals Harness](Evals-Harness.md), [Atlas Mastery](Atlas-Mastery.md), and [Home](Home.md).

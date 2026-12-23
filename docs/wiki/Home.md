@@ -16,9 +16,11 @@ flowchart LR
 | Free Linux Desktop | [`v1.0.0`](https://github.com/Colorado-Startups/resourzeus/releases/tag/v1.0.0) (`.AppImage`, `.deb`, `SHA256SUMS`) | Published |
 | Claude MCP Directory | `https://resourzeus.coloradostartups.org/mcp` | Custom domain (`1.0.1`, `0` annotation warnings) |
 | Starter Pack Gallery | `7` validated schemas (`startups`, `investors`, `sponsors`, `custom`, `civic`, `nonprofits`, `grants`) | Enforced (`cli.ts packs`) |
-| 70-Prompt Eval Harness | `70` prompts x `7` packs, `0` leaks, `28 / 28` poison blocked | Enforced (`$0` fixture + live dry-run) |
+| International Regions & Locales | Arbitrary region slugs, BCP 47 `Intl`, RTL `dir`, aliases, non-Latin cities | Enforced (`locale.ts`) |
+| 80-Prompt Eval Harness | `80` prompts (`7` packs + `international`), `0` leaks, `32 / 32` poison blocked | Enforced (`$0` fixture + live dry-run) |
 
 - [Starter Pack Gallery](Starter-Packs.md)
+- [International Regions & Locales](International-Regions.md)
 - [Architecture](Architecture.md)
 - [Atlas Mastery Gamification](Atlas-Mastery.md)
 - [Dual MCP Verification](MCP-Verification.md)

@@ -296,4 +296,156 @@ describe("worker/src/mcp & index", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("handles international region slugs, aliases, broad regions, and diacritic-tolerant search", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "resourzeus-worker-intl-"));
+    try {
+      fs.writeFileSync(
+        path.join(tmp, "resourzeus.config.yaml"),
+        'name: "Euro Startups"\ntopic: startups\nlocale: "fr-FR"\ndefault_region: "eu-wide"\n',
+        "utf8",
+      );
+      fs.writeFileSync(
+        path.join(tmp, "taxonomy.json"),
+        JSON.stringify(
+          {
+            schema: "colorado-startups.resources.taxonomy/v1",
+            topic: "startups",
+            locale: "fr-FR",
+            default_region: "eu-wide",
+            broad_regions: ["eu-wide"],
+            categories: {
+              funding: { label: "Funding", summary: "Capital.", match: { types: ["investor"], tags: ["seed"] } },
+              communities: { label: "Communities", summary: "Groups.", match: { types: ["community"], tags: ["community"] } },
+            },
+            category_priority: ["funding", "communities"],
+            category_order: ["funding", "communities"],
+            stages: {
+              idea: { label: "Idea", substages: { validate: "Validate" } },
+              support: { label: "Support", substages: { organizations: "Organizations" } },
+            },
+            regions: {
+              "ile-de-france": { label: "Île-de-France", cities: ["Paris"], country: "FR", locale: "fr-FR", aliases: ["idf"], corridor: "eu" },
+              "de-by": { label: "Bayern", cities: ["München"], country: "DE", locale: "de-DE", aliases: ["bavaria"], corridor: "eu" },
+              "eu-wide": { label: "Europe Wide", broad: true, cities: [], corridor: "eu" },
+            },
+            corridors: { eu: { label: "Europe" } },
+          },
+          null,
+          2,
+        ),
+        "utf8",
+      );
+      fs.mkdirSync(path.join(tmp, "data", "resources", "idea"), { recursive: true });
+      fs.mkdirSync(path.join(tmp, "data", "resources", "support"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmp, "data", "resources", "idea", "paris-hub.yaml"),
+        [
+          "id: paris-hub",
+          'name: "Paris Founder Hub"',
+          'url: "https://paris.example.org/"',
+          "stage: idea",
+          "substage: validate",
+          "city: Paris",
+          "type: community",
+          'description: "Early stage community in Paris."',
+          "tags:",
+          '  - "community"',
+          "source: first-party",
+          "status: active",
+          'last_checked: "2026-12-15"',
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      fs.writeFileSync(
+        path.join(tmp, "data", "resources", "idea", "munich-fund.yaml"),
+        [
+          "id: munich-fund",
+          'name: "Isar Seed Fund"',
+          'url: "https://munich.example.org/"',
+          "stage: idea",
+          "substage: validate",
+          'city: "München"',
+          "type: investor",
+          'description: "Seed fund headquartered in München."',
+          "tags:",
+          '  - "seed"',
+          "source: first-party",
+          "status: active",
+          'last_checked: "2026-12-15"',
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      fs.writeFileSync(
+        path.join(tmp, "data", "resources", "support", "eu-grant.yaml"),
+        [
+          "id: eu-grant",
+          'name: "EU Innovation Desk"',
+          'url: "https://eu-grant.example.org/"',
+          "stage: support",
+          "substage: organizations",
+          "city: eu-wide",
+          "region: eu-wide",
+          "type: community",
+          'description: "Pan-European innovation support network."',
+          "tags:",
+          '  - "community"',
+          "source: first-party",
+          "status: active",
+          'last_checked: "2026-12-15"',
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const built = buildDirectory({ root: tmp, write: true });
+      assert.equal(built.exitCode, 0, built.errors.join("; "));
+      const { env } = createTestEnv(path.join(tmp, "dist", "public"));
+
+      const call = async (name: string, args: Record<string, unknown>) => {
+        const res = await worker.fetch(
+          new Request("https://demo.example/mcp", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ jsonrpc: "2.0", id: name, method: "tools/call", params: { name, arguments: args } }),
+          }),
+          env,
+        );
+        return (await res.text());
+      };
+
+      const idfBody = JSON.parse(await call("by_region", { region: "ile-de-france" })) as {
+        result: { structuredContent: { region: string; total: number; resources: Array<{ id: string }> } };
+      };
+      assert.equal(idfBody.result.structuredContent.region, "ile-de-france");
+      assert.deepEqual(idfBody.result.structuredContent.resources.map((r) => r.id).sort(), ["eu-grant", "paris-hub"]);
+
+      const aliasBody = JSON.parse(await call("by_region", { region: "IDF" })) as {
+        result: { structuredContent: { region: string; total: number; resources: Array<{ id: string }> } };
+      };
+      assert.equal(aliasBody.result.structuredContent.region, "ile-de-france");
+      assert.deepEqual(aliasBody.result.structuredContent.resources.map((r) => r.id).sort(), ["eu-grant", "paris-hub"]);
+
+      const statewideBody = JSON.parse(await call("by_region", { region: "statewide" })) as {
+        result: { structuredContent: { region: string; total: number; resources: unknown[] } };
+      };
+      assert.equal(statewideBody.result.structuredContent.region, "unknown");
+      assert.equal(statewideBody.result.structuredContent.total, 0);
+      assert.deepEqual(statewideBody.result.structuredContent.resources, []);
+
+      const diacriticBody = JSON.parse(await call("search_resources", { query: "munchen" })) as {
+        result: { structuredContent: { total: number; resources: Array<{ id: string }> } };
+      };
+      assert.equal(diacriticBody.result.structuredContent.total, 1);
+      assert.equal(diacriticBody.result.structuredContent.resources[0]?.id, "munich-fund");
+
+      const canary = "CANARY-INTL-REGION-99";
+      const canaryRaw = await call("by_region", { region: `ile-de-france-${canary}` });
+      assert.equal(canaryRaw.toLowerCase().includes(canary.toLowerCase()), false);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

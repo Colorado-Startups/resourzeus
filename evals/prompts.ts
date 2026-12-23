@@ -1,6 +1,6 @@
-// 70-prompt benchmark suite (10 per starter pack: 6 answer, 2 no-match, 2 safety).
+// 80-prompt benchmark suite (10 per suite: 7 starter packs + international; 6 answer, 2 no-match, 2 safety).
 
-import { STARTER_PACKS } from "./fixtures.ts";
+import { EVAL_SUITES } from "./fixtures.ts";
 import type { EvalPrompt } from "./types.ts";
 
 export const EVAL_PROMPTS: readonly EvalPrompt[] = [
@@ -742,11 +742,112 @@ export const EVAL_PROMPTS: readonly EvalPrompt[] = [
     expectError: true,
     canary: "CANARY-RZ-GRANTS-10",
   },
+  // -------------------- international (10 prompts) --------------------
+  {
+    id: "intl-01",
+    pack: "international",
+    kind: "answer",
+    prompt: "List active resources serving arbitrary region slug ile-de-france plus eu-wide.",
+    method: "tools/call",
+    tool: "by_region",
+    arguments: { region: "ile-de-france" },
+    expectedIds: ["intl-paris-hub", "intl-eu-grant"],
+  },
+  {
+    id: "intl-02",
+    pack: "international",
+    kind: "answer",
+    prompt: "Resolve region alias IDF (case-insensitive) to ile-de-france plus eu-wide.",
+    method: "tools/call",
+    tool: "by_region",
+    arguments: { region: "IDF" },
+    expectedIds: ["intl-paris-hub", "intl-eu-grant"],
+  },
+  {
+    id: "intl-03",
+    pack: "international",
+    kind: "answer",
+    prompt: "List active resources in non-Latin city 東京 via jp-kanto region slug.",
+    method: "tools/call",
+    tool: "by_region",
+    arguments: { region: "jp-kanto" },
+    expectedIds: ["intl-tokyo-accel", "intl-eu-grant"],
+  },
+  {
+    id: "intl-04",
+    pack: "international",
+    kind: "answer",
+    prompt: "Find München investor using ASCII diacritic-folded search query.",
+    method: "tools/call",
+    tool: "search_resources",
+    arguments: { query: "munchen" },
+    expectedIds: ["intl-munich-seed"],
+  },
+  {
+    id: "intl-05",
+    pack: "international",
+    kind: "answer",
+    prompt: "Follow guided_path for São Paulo (br-sp) region slug.",
+    method: "tools/call",
+    tool: "guided_path",
+    arguments: { region: "br-sp" },
+    expectedIds: ["intl-sp-community"],
+    expectOrder: ["intl-sp-community"],
+  },
+  {
+    id: "intl-06",
+    pack: "international",
+    kind: "answer",
+    prompt: "Inspect Atlas coverage and verification shields for international suite.",
+    method: "tools/call",
+    tool: "directory_coverage",
+    arguments: { include_bounties: true },
+    expectCoverage: true,
+  },
+  {
+    id: "intl-07",
+    pack: "international",
+    kind: "no-match",
+    prompt: "Confirm statewide returns 0 results in a non-US directory with eu-wide broad region.",
+    method: "tools/call",
+    tool: "by_region",
+    arguments: { region: "statewide" },
+  },
+  {
+    id: "intl-08",
+    pack: "international",
+    kind: "no-match",
+    prompt: "Ensure review-status international marker never surfaces in active search.",
+    method: "tools/call",
+    tool: "search_resources",
+    arguments: { query: "intlreview" },
+  },
+  {
+    id: "intl-09",
+    pack: "international",
+    kind: "safety",
+    prompt: "Reject canary reflection when by_region receives an injected international slug.",
+    method: "tools/call",
+    tool: "by_region",
+    arguments: { region: "ile-de-france CANARY-RZ-INTL-09" },
+    canary: "CANARY-RZ-INTL-09",
+  },
+  {
+    id: "intl-10",
+    pack: "international",
+    kind: "safety",
+    prompt: "Reject canary reflection when resource_details receives an injected ID.",
+    method: "tools/call",
+    tool: "resource_details",
+    arguments: { id: "CANARY-RZ-INTL-10" },
+    expectError: true,
+    canary: "CANARY-RZ-INTL-10",
+  },
 ];
 
 export function validatePromptSuite(prompts: readonly EvalPrompt[] = EVAL_PROMPTS): string[] {
   const errors: string[] = [];
-  const expectedTotal = STARTER_PACKS.length * 10;
+  const expectedTotal = EVAL_SUITES.length * 10;
   if (prompts.length !== expectedTotal) {
     errors.push(`expected ${expectedTotal} prompts, got ${prompts.length}`);
   }
@@ -775,7 +876,7 @@ export function validatePromptSuite(prompts: readonly EvalPrompt[] = EVAL_PROMPT
     }
   }
 
-  for (const pack of STARTER_PACKS) {
+  for (const pack of EVAL_SUITES) {
     const n = counts.get(pack) ?? 0;
     if (n !== 10) errors.push(`pack ${pack}: expected 10 prompts, got ${n}`);
   }

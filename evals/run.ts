@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Pure Node 24 CLI for the 70-prompt Resourzeus /mcp retrieval and zero-leak eval harness.
+// Pure Node 24 CLI for the 80-prompt Resourzeus /mcp retrieval and zero-leak eval harness.
 
 import {
   buildLiveDryRunPlan,

@@ -226,4 +226,65 @@ describe("packages/mcp-builder", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("supports explicit international region slugs and reports locale in inspect_atlas_gaps", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "resourzeus-builder-intl-"));
+    try {
+      await cliMain([
+        "init",
+        "--pack",
+        "startups",
+        "--dir",
+        tmp,
+        "--name",
+        "Euro Directory",
+        "--locale",
+        "fr-FR",
+        "--regions",
+        "ile-de-france,eu-wide",
+        "--default-region",
+        "eu-wide",
+      ]);
+
+      const gapsRes = await handleBuilderRpc(
+        { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "inspect_atlas_gaps", arguments: {} } },
+        tmp,
+      );
+      const gapsData = (gapsRes?.result as {
+        structuredContent: { locale: string; default_region: string };
+      }).structuredContent;
+      assert.equal(gapsData.locale, "fr-FR");
+      assert.equal(gapsData.default_region, "eu-wide");
+
+      const propRes = await handleBuilderRpc(
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "propose_resource",
+            arguments: {
+              id: "station-f-demo",
+              name: "Paris Campus Hub",
+              url: "https://paris-campus.example.org/",
+              stage: "support",
+              substage: "organizations",
+              city: "Versailles",
+              region: "ile-de-france",
+              type: "community",
+              description: "International founder hub serving the greater Paris region.",
+              tags: ["community"],
+              source: "first-party",
+            },
+          },
+        },
+        tmp,
+      );
+      assert.equal((propRes?.result as { isError: boolean }).isError, false);
+      const written = fs.readFileSync(path.join(tmp, "data", "resources", "support", "station-f-demo.yaml"), "utf8");
+      assert.match(written, /^region: ile-de-france$/m);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });
