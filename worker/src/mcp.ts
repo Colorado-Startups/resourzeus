@@ -460,20 +460,19 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
       );
     }
     return mcpJson(
-      { jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown resource URI: ${uri}` } },
+      { jsonrpc: "2.0", id, error: { code: -32602, message: "Unknown resource URI" } },
       200,
       protocolVersion,
       "resources/read",
-      uri,
     );
   }
 
   if (method !== "tools/call") {
     return mcpJson(
-      { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } },
+      { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } },
       200,
       protocolVersion,
-      method || "unknown",
+      "unknown",
     );
   }
 
@@ -483,9 +482,25 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
   const args = (params.arguments ?? {}) as Record<string, unknown>;
   const bundle = await loader.getResources();
   const active = (bundle.resources ?? []).filter((r) => r.status === "active");
+  const stageOrder = ["idea", "validate", "launch", "grow", "growth", "fundraise", "support"];
+  const knownCategories = new Set([
+    ...active.map((r) => r.category.toLowerCase()),
+    ...Object.keys(bundle.counts?.category ?? {}).map((k) => k.toLowerCase()),
+  ]);
+  const knownRegions = new Set([
+    "statewide",
+    ...active.map((r) => r.region.toLowerCase()),
+    ...Object.keys(bundle.counts?.region ?? {}).map((k) => k.toLowerCase()),
+  ]);
+  const knownStages = new Set([
+    ...stageOrder,
+    ...active.map((r) => r.stage.toLowerCase()),
+    ...Object.keys(bundle.counts?.stage ?? {}).map((k) => k.toLowerCase()),
+  ]);
 
   if (canonicalName === "search_resources") {
     const query = String(args.query ?? "").trim().toLowerCase();
+    const tokens = query.split(/\s+/).filter(Boolean);
     const category = String(args.category ?? "").trim().toLowerCase();
     const stage = String(args.stage ?? "").trim().toLowerCase();
     const region = String(args.region ?? "").trim().toLowerCase();
@@ -495,8 +510,9 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
         if (category && r.category.toLowerCase() !== category) return false;
         if (stage && r.stage.toLowerCase() !== stage) return false;
         if (region && r.region.toLowerCase() !== region) return false;
-        if (!query) return true;
-        return `${r.name} ${r.description} ${r.city} ${r.type} ${r.tags.join(" ")}`.toLowerCase().includes(query);
+        if (tokens.length === 0) return true;
+        const haystack = `${r.name} ${r.description} ${r.city} ${r.region} ${r.category} ${r.type} ${r.tags.join(" ")}`.toLowerCase();
+        return tokens.every((token) => haystack.includes(token));
       })
       .slice(0, limit)
       .map(summarizeRecord);
@@ -508,7 +524,6 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
     const category = String(args.category ?? "").trim().toLowerCase();
     const region = String(args.region ?? "").trim().toLowerCase();
     const limit = clampLimit(args.limit, 15);
-    const stageOrder = ["idea", "validate", "launch", "grow", "growth", "fundraise", "support"];
     const rankStage = (s: string) => {
       const idx = stageOrder.indexOf(s.toLowerCase());
       return idx === -1 ? stageOrder.length : idx;
@@ -523,7 +538,8 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
       .sort((a, b) => rankStage(a.stage) - rankStage(b.stage) || a.name.localeCompare(b.name))
       .slice(0, limit)
       .map(summarizeRecord);
-    return toolReply(id, { stage: stage || "all", total: matches.length, resources: matches }, false, protocolVersion, rawName);
+    const safeStage = !stage ? "all" : knownStages.has(stage) ? stage : "unknown";
+    return toolReply(id, { stage: safeStage, total: matches.length, resources: matches }, false, protocolVersion, rawName);
   }
 
   if (canonicalName === "by_category") {
@@ -533,13 +549,17 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
     }
     const limit = clampLimit(args.limit, 25);
     const matches = active.filter((r) => r.category.toLowerCase() === category).slice(0, limit).map(summarizeRecord);
-    return toolReply(id, { category, total: matches.length, resources: matches }, false, protocolVersion, rawName);
+    const safeCategory = knownCategories.has(category) ? category : "unknown";
+    return toolReply(id, { category: safeCategory, total: matches.length, resources: matches }, false, protocolVersion, rawName);
   }
 
   if (canonicalName === "by_region") {
     const region = String(args.region ?? "").trim().toLowerCase();
     if (!region) {
       return toolReply(id, { error: "Missing required argument: region" }, true, protocolVersion, rawName);
+    }
+    if (!knownRegions.has(region)) {
+      return toolReply(id, { region: "unknown", total: 0, resources: [] }, false, protocolVersion, rawName);
     }
     const limit = clampLimit(args.limit, 25);
     const matches = active
@@ -556,7 +576,7 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
     }
     const match = (bundle.resources ?? []).find((r) => r.id.toLowerCase() === lookup);
     if (!match) {
-      return toolReply(id, { error: `Resource not found: ${lookup}` }, true, protocolVersion, rawName);
+      return toolReply(id, { error: "Resource not found" }, true, protocolVersion, rawName);
     }
     return toolReply(id, { resource: match }, false, protocolVersion, rawName);
   }
@@ -588,11 +608,11 @@ export async function handlePublicMcpHttp(request: Request, loader: McpAssetLoad
   return toolReply(
     id,
     {
-      error: `Unknown tool: ${rawName}`,
+      error: "Unknown tool",
       available_tools: PUBLIC_MCP_TOOLS.map((t) => t.name),
     },
     true,
     protocolVersion,
-    rawName,
+    "unknown",
   );
 }
