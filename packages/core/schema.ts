@@ -251,6 +251,11 @@ export function validateTaxonomy(taxonomy: TaxonomyDoc): string[] {
   const regions = Object.entries(taxonomy.regions ?? {});
   if (regions.length === 0) errors.push("taxonomy.regions must not be empty");
   const aliasOwners = new Map<string, string>();
+  for (const [regionKey] of regions) {
+    for (const key of [regionKey, normalizePlaceKey(regionKey), normalizeRegionSlug(regionKey)]) {
+      if (key && !aliasOwners.has(key)) aliasOwners.set(key, regionKey);
+    }
+  }
   for (const [regionKey, spec] of regions) {
     if (!isValidRegionSlug(regionKey)) {
       errors.push(`taxonomy.regions.${regionKey} slug must match ${REGION_SLUG_RE}`);
@@ -277,12 +282,13 @@ export function validateTaxonomy(taxonomy: TaxonomyDoc): string[] {
         errors.push(`taxonomy.regions.${regionKey}.aliases must be an array of non-empty strings`);
       } else {
         for (const alias of spec.aliases) {
-          const key = normalizePlaceKey(alias);
-          if (!key) continue;
-          const prev = aliasOwners.get(key);
-          if (prev && prev !== regionKey) {
-            errors.push(`taxonomy.regions.${regionKey}.aliases collides with ${prev} on ${JSON.stringify(alias)}`);
-          } else {
+          for (const key of [normalizePlaceKey(alias), normalizeRegionSlug(alias)]) {
+            if (!key) continue;
+            const prev = aliasOwners.get(key);
+            if (prev && prev !== regionKey) {
+              errors.push(`taxonomy.regions.${regionKey}.aliases collides with ${prev} on ${JSON.stringify(alias)}`);
+              break;
+            }
             aliasOwners.set(key, regionKey);
           }
         }
@@ -392,7 +398,7 @@ export function validateRecord(
   if (record.region !== undefined) {
     if (typeof record.region !== "string" || !record.region.trim()) {
       errors.push("region must be a non-empty string");
-    } else if (!regionFor({ region: record.region }, taxonomy)) {
+    } else if (!Object.hasOwn(taxonomy.regions ?? {}, record.region.trim())) {
       errors.push(`region ${JSON.stringify(record.region)} is not in taxonomy.json`);
     }
   } else if (!regionFor(record as Partial<ResourceRecord>, taxonomy)) {

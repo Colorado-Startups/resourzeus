@@ -10,8 +10,6 @@ import {
   formatLocaleNumber,
   formatLocalePercent,
   isValidLocaleTag,
-  normalizePlaceKey,
-  normalizeRegionSlug,
   resolveDirectoryLocale,
   textDirectionForLocale,
 } from "./locale.ts";
@@ -26,6 +24,7 @@ import {
   corridorsFor,
   defaultCorridorFor,
   defaultRegionFor,
+  regionAliasMap,
   regionFor,
   validateRecord,
   validateTaxonomy,
@@ -421,19 +420,9 @@ export function buildDirectory(options: {
   const defaultRegion = defaultRegionFor(taxonomy, config);
   const broadRegions = broadRegionsFor(taxonomy);
   const canonicalRegionKeys = new Set(Object.keys(taxonomy.regions ?? {}));
-  const regionAliasesPairs: Array<[string, string]> = [];
-  const seenAliasKeys = new Set<string>();
-  for (const [slug, spec] of Object.entries(taxonomy.regions ?? {})) {
-    for (const candidate of [spec?.label, ...(spec?.aliases ?? [])]) {
-      if (typeof candidate !== "string" || !candidate.trim()) continue;
-      for (const key of [normalizePlaceKey(candidate), normalizeRegionSlug(candidate)]) {
-        if (!key || key === slug || canonicalRegionKeys.has(key) || seenAliasKeys.has(key)) continue;
-        seenAliasKeys.add(key);
-        regionAliasesPairs.push([key, slug]);
-      }
-    }
-  }
-  regionAliasesPairs.sort((a, b) => a[0].localeCompare(b[0]));
+  const regionAliasesPairs = [...regionAliasMap(taxonomy).entries()]
+    .filter(([key, slug]) => key !== slug && !canonicalRegionKeys.has(key))
+    .sort((a, b) => a[0].localeCompare(b[0]));
   const regionAliases = Object.fromEntries(regionAliasesPairs);
 
   const dataDir = path.resolve(root, config.data_dir ?? "data/resources");

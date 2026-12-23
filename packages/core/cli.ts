@@ -12,7 +12,6 @@ import {
   isValidLocaleTag,
   isValidRegionSlug,
   normalizeLocaleTag,
-  normalizeRegionSlug,
 } from "./locale.ts";
 import { isStarterPackId, loadStarterPackCatalog, STARTER_PACK_IDS, STARTER_PACK_META } from "./packs.ts";
 import { CannotCheckError, checkTree, runSafetySelfTest } from "./safety.ts";
@@ -172,8 +171,12 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       const seen = new Set<string>();
       const parsed: string[] = [];
       for (const token of rawRegions.split(",")) {
-        const slug = normalizeRegionSlug(token);
-        if (slug && isValidRegionSlug(slug) && !seen.has(slug)) {
+        const slug = token.trim();
+        if (!slug || !isValidRegionSlug(slug)) {
+          console.error(`init: invalid region slug ${JSON.stringify(token)} in --regions`);
+          return 2;
+        }
+        if (!seen.has(slug)) {
           seen.add(slug);
           parsed.push(slug);
         }
@@ -188,7 +191,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     const rawDefaultRegion = argValue(rest, "--default-region");
     let defaultRegionSlug: string | undefined;
     if (rawDefaultRegion !== undefined) {
-      const slug = normalizeRegionSlug(rawDefaultRegion);
+      const slug = rawDefaultRegion.trim();
       if (!slug || !isValidRegionSlug(slug)) {
         console.error(`init: invalid --default-region slug ${JSON.stringify(rawDefaultRegion)}`);
         return 2;

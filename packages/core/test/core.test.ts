@@ -531,7 +531,7 @@ describe("Resourzeus TS Core", () => {
       default_region: "missing-region",
       broad_regions: ["missing-broad"],
       regions: {
-        "Bad Slug": { label: "", cities: [], country: "FRA", locale: "not a locale", aliases: ["dup"] },
+        "Bad Slug": { label: "", cities: [], country: "FRA", locale: "not a locale", aliases: ["dup", "de-by"] },
         "de-by": { label: "Bayern", cities: ["München"], aliases: ["DUP"] },
       },
     };
@@ -575,6 +575,10 @@ describe("Resourzeus TS Core", () => {
     );
     const badRegion = validateRecord({ ...baseRec, region: "unknown-slug" }, "data/resources/idea/intl-one.yaml", intlTax);
     assert.ok(badRegion.errors.some((e) => e.includes("is not in taxonomy.json")));
+    const traversalRegion = validateRecord({ ...baseRec, region: "../ile-de-france" }, "data/resources/idea/intl-one.yaml", intlTax);
+    assert.ok(traversalRegion.errors.some((e) => e.includes("is not in taxonomy.json")));
+    const aliasRegion = validateRecord({ ...baseRec, region: "idf" }, "data/resources/idea/intl-one.yaml", intlTax);
+    assert.ok(aliasRegion.errors.some((e) => e.includes("is not in taxonomy.json")));
   });
 
   it("initializes and builds international LTR and RTL directories without statewide", async () => {
@@ -633,9 +637,11 @@ describe("Resourzeus TS Core", () => {
       const arHtml = fs.readFileSync(path.join(tmpAr, "dist", "public", "index.html"), "utf8");
       assert.match(arHtml, /<html lang="ar-EG" dir="rtl">/);
 
-      // Invalid CLI flags return exit code 2
+      // Invalid CLI flags return exit code 2 (no silent coercion or dropping)
       assert.equal(await cliMain(["init", "--pack", "startups", "--dir", tmpAr, "--locale", "bad_loc", "--force"]), 2);
       assert.equal(await cliMain(["init", "--pack", "startups", "--dir", tmpAr, "--regions", "///,...", "--force"]), 2);
+      assert.equal(await cliMain(["init", "--pack", "startups", "--dir", tmpAr, "--regions", "../etc,valid-slug", "--force"]), 2);
+      assert.equal(await cliMain(["init", "--pack", "startups", "--dir", tmpAr, "--regions", "valid-slug", "--default-region", "../valid-slug", "--force"]), 2);
     } finally {
       fs.rmSync(tmpFr, { recursive: true, force: true });
       fs.rmSync(tmpAr, { recursive: true, force: true });
