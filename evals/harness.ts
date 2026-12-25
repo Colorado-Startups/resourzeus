@@ -485,7 +485,7 @@ async function initEvalSuiteDir(pack: EvalSuite, dir: string, name: string): Pro
   if (pack === "international") {
     fs.writeFileSync(
       path.join(dir, "resourzeus.config.yaml"),
-      `name: ${JSON.stringify(name)}\ntopic: startups\nlocale: "fr-FR"\ndefault_region: "eu-wide"\nattribution: "Resourzeus is an AI directory agent built with Colorado Startups."\n`,
+      `name: ${JSON.stringify(name)}\ntopic: startups\nlocale: "fr-FR"\ndefault_region: "eu-wide"\nattribution: "Resourzeus is an AI-powered Hero Agent built with Colorado Startups."\n`,
       "utf8",
     );
     fs.writeFileSync(path.join(dir, "taxonomy.json"), `${JSON.stringify(INTERNATIONAL_TAXONOMY, null, 2)}\n`, "utf8");

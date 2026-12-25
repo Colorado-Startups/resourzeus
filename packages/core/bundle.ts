@@ -80,7 +80,7 @@ export function loadConfig(root: string): ResourzeusConfig {
     return {
       name: "Resourzeus Directory",
       topic: "startups",
-      attribution: "Resourzeus is an AI directory agent built with Colorado Startups.",
+      attribution: "Resourzeus is an AI-powered Hero Agent built with Colorado Startups.",
     };
   }
   const raw = parseResourceYaml(fs.readFileSync(configPath, "utf8"), "resourzeus.config.yaml");
@@ -90,7 +90,7 @@ export function loadConfig(root: string): ResourzeusConfig {
     name: String(raw.name ?? "Resourzeus Directory"),
     topic,
     tagline: raw.tagline ? String(raw.tagline) : undefined,
-    attribution: String(raw.attribution ?? "Resourzeus is an AI directory agent built with Colorado Startups."),
+    attribution: String(raw.attribution ?? "Resourzeus is an AI-powered Hero Agent built with Colorado Startups."),
     repo_url: raw.repo_url ? String(raw.repo_url) : undefined,
     public_url: raw.public_url ? String(raw.public_url) : undefined,
     locale: raw.locale ? String(raw.locale) : undefined,
@@ -529,7 +529,7 @@ export function buildDirectory(options: {
     schema: "colorado-startups.resources.bundle/v1",
     generated_at: generatedAt,
     name: config.name,
-    attribution: config.attribution ?? "Resourzeus is an AI directory agent built with Colorado Startups.",
+    attribution: config.attribution ?? "Resourzeus is an AI-powered Hero Agent built with Colorado Startups.",
     locale,
     default_region: defaultRegion,
     broad_regions: broadRegions,
