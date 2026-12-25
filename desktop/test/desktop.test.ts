@@ -26,7 +26,7 @@ describe("desktop/src OSS app UI", () => {
     assert.match(approveHtml, /default-src 'self'/);
     assert.match(indexHtml, /Hide Game HUD/);
     assert.match(indexHtml, /Pause motion/);
-    assert.match(indexHtml, /Resourzeus is an AI directory agent built with Colorado Startups\./);
+    assert.match(indexHtml, /Resourzeus is an AI-powered Hero Agent built with Colorado Startups\./);
     for (const pack of STARTER_PACK_IDS) {
       assert.match(indexHtml, new RegExp(`<option value="${pack}">`), `missing pack option: ${pack}`);
     }

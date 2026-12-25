@@ -1,6 +1,6 @@
 # Agent Instructions (`Colorado-Startups/resourzeus`)
 
-Resourzeus (`re-SOR-zoos`) is the open-source topic-agnostic resource directory engine, Atlas Mastery HUD, hybrid Cloudflare Static Assets + `/mcp` starter, and free Linux desktop app.
+Resourzeus (`re-SOR-zoos`) is the open-source AI-powered Hero Agent (topic-agnostic resource directory engine; [`Colorado-Startups/brand@v5.10.0`](https://github.com/Colorado-Startups/brand/releases/tag/v5.10.0), Decision 147), Atlas Mastery HUD, hybrid Cloudflare Static Assets + `/mcp` starter, and free Linux desktop app.
 
 | Rule | Detail |
 | --- | --- |

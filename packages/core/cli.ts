@@ -262,7 +262,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       `topic: ${pack}`,
       ...(locale ? [`locale: ${JSON.stringify(locale)}`] : []),
       ...(defaultRegionSlug ? [`default_region: ${JSON.stringify(defaultRegionSlug)}`] : customRegionSlugs ? [`default_region: ${JSON.stringify(packTax.default_region)}`] : []),
-      `attribution: "Resourzeus is an AI directory agent built with Colorado Startups."`,
+      `attribution: "Resourzeus is an AI-powered Hero Agent built with Colorado Startups."`,
     ];
     fs.writeFileSync(configOut, `${configLines.join("\n")}\n`, "utf8");
 

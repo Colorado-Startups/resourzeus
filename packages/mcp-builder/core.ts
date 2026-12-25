@@ -1,4 +1,4 @@
-// Local Resourzeus Builder MCP handler (6 curation tools for desktop/AI agents).
+// Local Resourzeus Builder MCP handler (6 curation tools for desktop AI apps).
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";

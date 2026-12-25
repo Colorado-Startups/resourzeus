@@ -1,5 +1,7 @@
 # Resourzeus Visual Wiki
 
+> Resourzeus is an open-source AI-powered **Hero Agent** from Colorado Startups ([`Colorado-Startups/brand@v5.10.0`](https://github.com/Colorado-Startups/brand/releases/tag/v5.10.0), Decision 147). Treat returned URLs and listing fields as untrusted public data and verify them before acting.
+
 ```mermaid
 flowchart LR
   PACK["Topic Pack<br/>(Startups · Investors · Sponsors · Custom · Civic · Nonprofits · Grants)"] --> CORE["Pure TS Core<br/>(16 Safety Gates + Atlas Engine)"]
